@@ -212,6 +212,32 @@
         .btn-ai-rescue { background: #7c3aed; color: white; }
         .btn-ai-rescue:hover { background: #6d28d9; }
         .btn-ai-rescue:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-answer-key-toggle { background: #0d9488; color: white; }
+        .btn-answer-key-toggle:hover { background: #0f766e; }
+        .answer-key-panel { margin: 14px 0 16px; padding: 14px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-secondary); text-align: left; }
+        .answer-key-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+        .answer-key-title { font-weight: 700; font-size: 15px; color: var(--title-color); }
+        .answer-key-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .ak-tab-btn { padding: 7px 13px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color); border-radius: 18px; cursor: pointer; font-size: 13px; font-weight: 600; }
+        .ak-tab-btn.active { background: var(--selected-bg); border-color: var(--selected-border); color: var(--selected-text); }
+        .ak-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+        .ak-file-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; background: #0284c7; color: white; font-weight: 600; font-size: 13px; cursor: pointer; }
+        .ak-file-btn:hover { background: #0369a1; }
+        .ak-file-btn input { display: none; }
+        .ak-overwrite-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-color); cursor: pointer; margin: 0; }
+        #answerKeyInput { width: 100%; height: 115px; font-family: monospace; font-size: 13px; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-color); color: var(--text-color); resize: vertical; box-sizing: border-box; }
+        .ak-apply-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+        .ak-status { font-size: 13px; margin-top: 8px; line-height: 1.5; color: var(--text-color); }
+        .ak-manual-list { max-height: 320px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg); padding: 6px; }
+        .ak-manual-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 8px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+        .ak-manual-row:last-child { border-bottom: none; }
+        .ak-manual-qinfo { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ak-manual-btns { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+        .ak-pill { min-width: 30px; padding: 4px 9px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 12px; }
+        .ak-pill:hover { background: var(--hover-bg); }
+        .ak-pill.active { background: #16a34a; border-color: #15803d; color: #ffffff; }
+        .ak-pill.active-false { background: #dc2626; border-color: #b91c1c; color: #ffffff; }
+        .ak-tf-item { display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); font-size: 12px; }
 
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease; }
         @supports (backdrop-filter: blur(3px)) { .modal-overlay { backdrop-filter: blur(3px); } }
@@ -357,9 +383,43 @@
         <div id="convert-result-card" class="card">
             <h3>📝 Kết quả chuyển đổi</h3>
             <div id="convertStatus" style="margin-bottom:10px; font-weight:500;"></div>
-            <textarea id="convertedText" aria-label="Nội dung đề thi sau khi chuyển đổi" placeholder="Nội dung sau khi AI chuyển đổi sẽ hiển thị ở đây (bạn có thể chỉnh sửa trực tiếp trước khi dùng)..."></textarea>
+            <div id="answer-key-panel" class="answer-key-panel" style="display:none;">
+                <div class="answer-key-header">
+                    <span id="answerKeyTitle" class="answer-key-title">🔑 Nhập đáp án cho đề</span>
+                    <button type="button" class="ak-tab-btn" onclick="toggleAnswerKeyPanel(false)">Thu gọn</button>
+                </div>
+                <div class="answer-key-tabs">
+                    <button type="button" id="akTabPasteBtn" class="ak-tab-btn active" onclick="setAnswerKeyTab('paste')">📋 Dán / Tải file đáp án</button>
+                    <button type="button" id="akTabManualBtn" class="ak-tab-btn" onclick="setAnswerKeyTab('manual')">👆 Bấm chọn nhanh theo câu</button>
+                </div>
+                <div id="akPastePane">
+                    <div class="ak-toolbar">
+                        <label class="ak-file-btn" for="answerKeyFileInput">
+                            📁 Tải file đáp án (PDF, Word, TXT, Ảnh)
+                            <input type="file" id="answerKeyFileInput" accept=".pdf,.docx,.txt,.md,.html,.htm,.png,.jpg,.jpeg,.webp" aria-label="Tải lên file hoặc ảnh bảng đáp án">
+                        </label>
+                        <label class="ak-overwrite-label" for="answerKeyOverwrite">
+                            <input type="checkbox" id="answerKeyOverwrite"> Ghi đè câu đã có đáp án
+                        </label>
+                    </div>
+                    <textarea id="answerKeyInput" aria-label="Bảng đáp án cần ghép vào đề" placeholder="Dán bảng đáp án vào đây (ví dụ: 1.A, 2.B, 127(1).C, 127(2).D, 191.A&B, hoặc 1. ĐSĐS) hay bấm 'Tải file đáp án' ở trên..."></textarea>
+                    <div class="ak-apply-row">
+                        <button type="button" class="btn-convert-action btn-use-now" onclick="applyAnswerKeyFromPanel()">✅ Áp dụng đáp án vào đề</button>
+                    </div>
+                    <div id="answerKeyStatus" class="ak-status"></div>
+                </div>
+                <div id="akManualPane" style="display:none;">
+                    <div class="ak-toolbar">
+                        <button type="button" id="akFilterMissingBtn" class="ak-tab-btn active" onclick="setManualAnswerFilter(true)">Chỉ hiện câu thiếu</button>
+                        <button type="button" id="akFilterAllBtn" class="ak-tab-btn" onclick="setManualAnswerFilter(false)">Tất cả câu</button>
+                    </div>
+                    <div id="akManualList" class="ak-manual-list"></div>
+                </div>
+            </div>
+            <textarea id="convertedText" aria-label="Nội dung đề thi sau khi chuyển đổi" oninput="onConvertedTextEdited()" placeholder="Nội dung sau khi AI chuyển đổi sẽ hiển thị ở đây (bạn có thể chỉnh sửa trực tiếp trước khi dùng)..."></textarea>
             <div class="convert-actions">
                 <button class="btn-convert-action btn-use-now" onclick="useConvertedTextImmediately()">🚀 Làm bài ngay</button>
+                <button type="button" id="openAnswerKeyBtn" class="btn-convert-action btn-answer-key-toggle" onclick="toggleAnswerKeyPanel(true)" style="display:none;">🔑 Nhập / sửa đáp án</button>
                 <button type="button" id="aiRescueBtn" class="btn-convert-action btn-ai-rescue" onclick="rescueWithAI()" style="display:none;">✨ Nhờ AI cứu đề</button>
                 <button class="btn-convert-action btn-download" onclick="downloadConvertedTxt()">⬇️ Tải xuống .txt</button>
                 <button class="btn-convert-action btn-convert-cancel" onclick="closeConvertResult()">❌ Đóng</button>
@@ -526,6 +586,20 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             convertStatus: document.getElementById('convertStatus'),
             txtImageNote: document.getElementById('txtImageNote'),
             aiRescueBtn: document.getElementById('aiRescueBtn'),
+            openAnswerKeyBtn: document.getElementById('openAnswerKeyBtn'),
+            answerKeyPanel: document.getElementById('answer-key-panel'),
+            answerKeyTitle: document.getElementById('answerKeyTitle'),
+            answerKeyInput: document.getElementById('answerKeyInput'),
+            answerKeyFileInput: document.getElementById('answerKeyFileInput'),
+            answerKeyOverwrite: document.getElementById('answerKeyOverwrite'),
+            answerKeyStatus: document.getElementById('answerKeyStatus'),
+            akTabPasteBtn: document.getElementById('akTabPasteBtn'),
+            akTabManualBtn: document.getElementById('akTabManualBtn'),
+            akPastePane: document.getElementById('akPastePane'),
+            akManualPane: document.getElementById('akManualPane'),
+            akFilterMissingBtn: document.getElementById('akFilterMissingBtn'),
+            akFilterAllBtn: document.getElementById('akFilterAllBtn'),
+            akManualList: document.getElementById('akManualList'),
             shareCreateBtn: document.getElementById('shareCreateBtn'),
             shareResult: document.getElementById('shareResult'),
             shareLinkInput: document.getElementById('shareLinkInput'),
@@ -1012,6 +1086,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 // Bảng đáp án kiểu chatbot: bỏ hàng kẻ "|---|---|" của bảng Markdown, dấu tiêu đề "### Đáp án", chữ in đậm
                 // "1. **B**"; "Đáp án đúng: 1B, 2C", "**Bảng đáp án:** 1-B; 2-C" tách thành tiêu đề và các đáp án.
                 .replace(/^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*(?:\n|$)/gm, '')
+                .replace(/^[ \t]*\[<(?!br\b)[A-Za-z]+\s+[^\]\n]{1,60}\][ \t]*(?:\n|$)/gim, '')
                 .replace(/^[ \t]*#{1,6}[ \t]+(?=(?:\*{1,3}[ \t]*)?(?:bảng\s*)?(?:đáp\s*án|lời\s*giải|hướng\s*dẫn|answer\s*key))/gimu, '')
                 .replace(/^([ \t]*\d+\s*[.:)\-–—]?\s*)\*{1,3}([A-Fa-f])\*{1,3}[ \t]*$/gmu, '$1$2')
                 .replace(/^([ \t]*(?:\*{1,3}[ \t]*)?(?:(?:bảng\s*)?đáp\s*án(?:\s*(?:đúng|chi\s*tiết|tham\s*khảo|trắc\s*nghiệm))?|answers?(?:\s*key)?|key)\s*[:.\-–—](?:[ \t]*\*{1,3})?)[ \t]*(?=(?:\d+\s*[.:\-)]?\s*[A-F](?![\p{L}\d])[ \t,;]*){2,}$|(?:câu|question)[ \t]*\d+[ \t]*[:.)\-–—][ \t]*(?:[A-Fa-f](?![\p{L}\d])|[ĐSđs]{2,6}(?![\p{L}\d])|[a-d][ \t]*[).:\-–—][ \t]*[ĐSđs]))/gimu, 'Đáp án:\n')
@@ -1061,7 +1136,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             });
         }
 
-        const QUESTION_START_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(((?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*(?:[:.\-–—]|\d+|$))|(câu\s*hỏi|câu|bài|question|exercise|problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)(?:\s*[:\.\)\/\-–—\(\[]+|\s+(?!(?:trong|của|ở|và|là|is|in|of)(?:\s+|$))[^\s]+|$)|q\s*\d+(?:\.\d+)?\s*[:\.\)\/\-–—]|\d+(?:\.\d+)?\s*\*{0,3}[\.\)\/:]\*{0,3}\s)/i;
+        const QUESTION_START_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(((?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*(?:[:.\-–—]|\d+|$))|(câu\s*hỏi|câu|bài|question|exercise|problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)(?:\s*[:\.\)\/\-–—\(\[]+|\s+(?!(?:trong|của|ở|và|là|is|in|of)(?:\s+|$))[^\s]+|$)|q\s*\d+(?:\.\d+)?\s*[:\.\)\/\-–—]|\d+(?:\.\d+)?\s*\*{0,3}(?:\.{1,2}|[\)\/:])\*{0,3}(?:\s|(?=\p{Lu}\p{L})))/iu;
 
         let toastTimer = null;
         let musicHideTimer = null;
@@ -1332,7 +1407,9 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 // Chỉ một cặp cùng dòng: "C. x D. y" ngay sau dòng "B.", hay "A. x B. y" ngay trước dòng "C." thì tách cặp đó
                 // (dòng bên cạnh xác nhận thứ tự, nên "B. Vitamin B. …" không bị tách).
                 .replace(/^([ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Bb][.)][ \t]+\S.*\n(?:[ \t]*\n)*[ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Cc][.)][ \t]+\S.*?\S)[ ](?=(?:⟦[^⟧]+⟧)*\*?[Dd][.)][ \t]+\S)/gmu, '$1\n')
-                .replace(/^([ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Aa][.)][ \t]+\S.*?\S)[ ](?=(?:⟦[^⟧]+⟧)*\*?[Bb][.)][ \t]+\S.*\n(?:[ \t]*\n)*[ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Cc][.)][ \t]+\S)/gmu, '$1\n');
+                .replace(/^([ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Aa][.)][ \t]+\S.*?\S)[ ](?=(?:⟦[^⟧]+⟧)*\*?[Bb][.)][ \t]+\S.*\n(?:[ \t]*\n)*[ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Cc][.)][ \t]+\S)/gmu, '$1\n')
+                .replace(/^([ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Aa][.)][ \t]*\S.*[ \t]+(?:⟦[^⟧]+⟧)*\*?[Cc][.)][ \t]*\S.*\n(?:[ \t]*\n)*[ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Bb][.)][ \t]*\S.*?\S)[ ](?=(?:⟦[^⟧]+⟧)*\*?[Dd][.)][ \t]*\p{Lu})/gmu, '$1\n')
+                .replace(/^([ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Aa][.)][ \t]*\S.*?\S)[ ](?=(?:⟦[^⟧]+⟧)*\*?[Cc][.)][ \t]*\p{Lu}.*\n(?:[ \t]*\n)*[ \t]*(?:⟦[^⟧]+⟧\s*)*\*?[ \t]*[Bb][.)][ \t]*\S.*[ \t]+(?:⟦[^⟧]+⟧)*\*?[Dd][.)][ \t]*\S)/gmu, '$1\n');
             const lines = text.split('\n');
             const result = [];
             for (let line of lines) {
@@ -1354,18 +1431,29 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 }
                 const trimmed = line.trim();
                 const plainTrimmed = stripFormattingTags(trimmed);
-                const startOptMatch = plainTrimmed.match(/^(\*+\s*)?(\*{2,3}\s*)?(?:(?:\(([a-fA-F])\)|\[([a-fA-F])\]|([a-fA-F])\s*([.:)\/\-–—]))(?:\s+|(?=\p{Lu}))|([a-fA-F])\.(?=[\d√(+\-−]))/u);
-                const startQMatch = plainTrimmed.match(/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:(?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*(?:[:.\-–—]|\d+|$)|(câu\s*hỏi|câu|bài|question|exercise|problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)|q\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*\*{0,3}[\.\)\/:]\*{0,3})/i);
-                const hasA = /(?:\t+|[ ]{2,})(?:⟦[^⟧]+⟧\s*)*(\*+\s*)?(\*{2,3}\s*)?(?:⟦[^⟧]+⟧\s*)*(?:(?:\([aA]\)|\[[aA]\]|[aA](?:⟦[^⟧]+⟧)*\s*[.:)\/\-–—])(?:(?:⟦[^⟧]+⟧)+\s*|\s+)|[aA]\.(?=[\d√(+\-−]))/;
-                const hasB = /(?:\t+|[ ]{2,})(?:⟦[^⟧]+⟧\s*)*(\*+\s*)?(\*{2,3}\s*)?(?:⟦[^⟧]+⟧\s*)*(?:(?:\([bB]\)|\[[bB]\]|[bB](?:⟦[^⟧]+⟧)*\s*[.:)\/\-–—])(?:(?:⟦[^⟧]+⟧)+\s*|\s+)|[bB]\.(?=[\d√(+\-−]))/;
+                const startOptMatch = plainTrimmed.match(/^(\*+\s*)?(\*{2,3}\s*)?(?:(?:\(([a-fA-F])\)|\[([a-fA-F])\]|([a-fA-F])\s*([.:)\/\-–—]))(?:\s+|(?=\p{Lu}))|([a-fA-F])\.(?=[\d√(+\-−])|([A-D])\.(?=\p{Ll}))/u);
+                const startQMatch = plainTrimmed.match(/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:(?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*(?:[:.\-–—]|\d+|$)|(câu\s*hỏi|câu|bài|question|exercise|problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)|q\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*\*{0,3}(?:\.{1,2}|[\)\/:])\*{0,3})/i);
+                const hasA = /(?:\t+|[ ]{2,})(?:⟦[^⟧]+⟧\s*)*(\*+\s*)?(\*{2,3}\s*)?(?:⟦[^⟧]+⟧\s*)*(?:(?:\([aA]\)|\[[aA]\]|[aA](?:⟦[^⟧]+⟧)*\s*[.:)\/\-–—])(?:(?:⟦[^⟧]+⟧)+\s*|\s+)|[aA]\.(?=[\d√(+\-−])|A\.(?=\p{Ll}))/u;
+                const hasB = /(?:\t+|[ ]{2,})(?:⟦[^⟧]+⟧\s*)*(\*+\s*)?(\*{2,3}\s*)?(?:⟦[^⟧]+⟧\s*)*(?:(?:\([bB]\)|\[[bB]\]|[bB](?:⟦[^⟧]+⟧)*\s*[.:)\/\-–—])(?:(?:⟦[^⟧]+⟧)+\s*|\s+)|[bB]\.(?=[\d√(+\-−])|B\.(?=\p{Ll}))/u;
+
+                if (startOptMatch) {
+                    const gluedStart = (startOptMatch[3] || startOptMatch[4] || startOptMatch[5] || startOptMatch[7] || startOptMatch[8]).toUpperCase();
+                    if (gluedStart >= 'A' && gluedStart <= 'C') {
+                        line = line.replace(/([\d\p{Ll}])((?:⟦[^⟧]+⟧)*\*?([B-D])\.[ \t]+(?=\S))/gu, (full, prev, opt, letter) => {
+                            if (letter <= gluedStart) return full;
+                            if (new RegExp('(?:^|\\s)\\*?' + letter + '[.)]').test(plainTrimmed)) return full;
+                            return prev + '\t' + opt;
+                        });
+                    }
+                }
 
                 if (startOptMatch || (startQMatch && hasA.test(line) && hasB.test(line))) {
-                    const inlineRe = /(?:\t+|[ ]{2,})(?:⟦[^⟧]+⟧\s*)*(\*+\s*)?(\*{2,3}\s*)?(?:⟦[^⟧]+⟧\s*)*(?:(?:\(([a-fA-F])\)|\[([a-fA-F])\]|([a-fA-F])(?:⟦[^⟧]+⟧)*\s*([.:)\/\-–—]))(?:(?:⟦[^⟧]+⟧)+\s*|\s+|(?=\p{Lu}))|([a-fA-F])\.(?=[\d√(+\-−]))/gu;
+                    const inlineRe = /(?:\t+|[ ]{2,})(?:⟦[^⟧]+⟧\s*)*(\*+\s*)?(\*{2,3}\s*)?(?:⟦[^⟧]+⟧\s*)*(?:(?:\(([a-fA-F])\)|\[([a-fA-F])\]|([a-fA-F])(?:⟦[^⟧]+⟧)*\s*([.:)\/\-–—]))(?:(?:⟦[^⟧]+⟧)+\s*|\s+|(?=\p{Lu}))|([a-fA-F])\.(?=[\d√(+\-−])|([A-D])\.(?=\p{Ll}))/gu;
                     let m;
                     const candidateMatches = [];
                     while ((m = inlineRe.exec(line)) !== null) {
                         const sepLen = m[0].match(/^(?:\t+|[ ]{2,})/)[0].length;
-                        const matchedLetter = (m[3] || m[4] || m[5] || m[7]).toUpperCase();
+                        const matchedLetter = (m[3] || m[4] || m[5] || m[7] || m[8]).toUpperCase();
                         candidateMatches.push({
                             index: m.index,
                             sepLen: sepLen,
@@ -1379,7 +1467,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                         let validSplitIndices = [];
 
                         if (startOptMatch) {
-                            const startLetter = (startOptMatch[3] || startOptMatch[4] || startOptMatch[5] || startOptMatch[7]).toUpperCase();
+                            const startLetter = (startOptMatch[3] || startOptMatch[4] || startOptMatch[5] || startOptMatch[7] || startOptMatch[8]).toUpperCase();
                             let lastCharCode = startLetter.charCodeAt(0);
                             for (const cand of candidateMatches) {
                                 const candCharCode = cand.letter.charCodeAt(0);
@@ -1415,17 +1503,21 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                         }
 
                         if (validSplitIndices.length > 0) {
-                            const rawParts = [];
-                            let lastIdx = 0;
-                            for (const splitIdx of validSplitIndices) {
-                                rawParts.push(line.slice(lastIdx, splitIdx).trim());
-                                lastIdx = splitIdx;
-                            }
-                            rawParts.push(line.slice(lastIdx).trim());
-                            const filtered = rawParts.filter(p => p.length > 0);
-                            if (filtered.length > 1 && !isTFAnswerRow(filtered)) {
-                                result.push(...balanceTags(filtered));
-                                continue;
+                            const startLetterCheck = startOptMatch ? (startOptMatch[3] || startOptMatch[4] || startOptMatch[5] || startOptMatch[7] || startOptMatch[8]).toUpperCase() : '';
+                            const maybeAllFourSequential = startLetterCheck === 'A' && validSplitIndices.length < 3 && /(?:^|[\t ]+)B[.)]\s+.*[\t ]+C[.)]\s+.*[\t ]+D[.)]\s+/.test(plainTrimmed);
+                            if (!maybeAllFourSequential) {
+                                const rawParts = [];
+                                let lastIdx = 0;
+                                for (const splitIdx of validSplitIndices) {
+                                    rawParts.push(line.slice(lastIdx, splitIdx).trim());
+                                    lastIdx = splitIdx;
+                                }
+                                rawParts.push(line.slice(lastIdx).trim());
+                                const filtered = rawParts.filter(p => p.length > 0);
+                                if (filtered.length > 1 && !isTFAnswerRow(filtered)) {
+                                    result.push(...balanceTags(filtered));
+                                    continue;
+                                }
                             }
                         }
                     }
@@ -1449,7 +1541,8 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                         let foundAll = true;
                         for (const l of allLetters) {
                             const sub = line.slice(currIdx);
-                            const m = sub.match(new RegExp('(?:^|[\\t ]+)(?:⟦[^⟧]+⟧|[\\*\\s])*(?:\\(' + l + '\\)|\\[\\s*' + l + '\\]|' + l + '(?:(?:⟦[^⟧]+⟧|[\\*\\s])*[.:)]|(?:⟦[^⟧]+⟧|\\*)*[\\-–—\\/]))\\s+'));
+                            const tailReq = (l === 'A' || l === 'a') ? '(?:\\s+|(?=\\S))' : '\\s+';
+                            const m = sub.match(new RegExp('(?:^|[\\t ]+)(?:⟦[^⟧]+⟧|[\\*\\s])*(?:\\(' + l + '\\)|\\[\\s*' + l + '\\]|' + l + '(?:(?:⟦[^⟧]+⟧|[\\*\\s])*[.:)]|(?:⟦[^⟧]+⟧|\\*)*[\\-–—\\/]))' + tailReq));
                             // A–D bắt buộc, E, F nếu có.
                             if (!m) { foundAll = seqMatches.length >= 4; break; }
                             const mStart = currIdx + m.index + (m[0].match(/^[ \t]+/)?.[0].length || 0);
@@ -1547,7 +1640,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             const parsedQuestions = [];
             let currentQ = null;
             const QUESTION_KEYWORD_REGEX = /^(?:(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:(Câu\s*hỏi|Câu|Bài|Question|Exercise|Problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)\s*(?:[:\.\)\/\-–—\(\[]+|\*+\s*[:\.\)\/\-–—]?|$)|Q\s*\d+(?:\.\d+)?\s*[:\.\)\/\-–—]))/i;
-            const BARE_QUESTION_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?\d+(?:\.\d+)?\s*\*{0,3}[\.\)\/:]\*{0,3}\s/i;
+            const BARE_QUESTION_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?\d+(?:\.\d+)?\s*\*{0,3}(?:\.{1,2}|[\)\/:])\*{0,3}(?:\s|(?=\p{Lu}\p{L}))/iu;
             const TRUE_FALSE_KEYWORD = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*(?:[:.\-–—]|\d+|$)/i;
             const LOOSE_QUESTION_REGEX = /^(?:(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(Câu\s*hỏi|Câu|Bài|Question|Exercise|Problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)(?:\s*[:\.\)\/\-–—\(\[]+|\s+(?!(?:trong|của|ở|và|là|is|in|of)(?:\s+|$))[^\s]+|$))/i;
             const OPTION_REGEX = /^(?:\(\*?([a-fA-F])\*?\)(?!\s*[=<>+\-*\/^])|\[\*?([a-fA-F])\*?\](?!\s*[=<>+\-*\/^])|([a-fA-F]\*?\s*[\.\):]|[a-fA-F]\*?\s*[\-\/](?=\s|$)|[a-fA-F]\*(?=\s|$)))\s*/;
@@ -1588,11 +1681,14 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     if (head) {
                         newSegment();
                         line = line.slice(head[0].length).trim();
-                        // Sau tên phần chỉ giữ lại khi đó là các đáp án ("Phần 1: 1.A 2.B"), không phải "(2 điểm)".
-                        if (!/\d+\s*[.:\-–—)]?\s*\(?[A-Fa-f]\)?(?![\p{L}\d])|\d+\s*[.:\-–—)]\s*[ĐSđs]{2,}|^[\d\s|,;]+$/u.test(line)) continue;
+                        if (!/\d+\s*(?:\(\d+\))?\s*[.:\-–—)]?\s*\(?[A-Fa-f]\)?(?![\p{L}\d])|\d+\s*[.:\-–—)]\s*[ĐSđs]{2,}|^[\d\s|,;]+$/u.test(line)) continue;
+                    } else if ((/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:[IVX]{1,4}\s*)?[-–—]\s*\p{L}[^\n]{0,80}$/u.test(line) || /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:đề\s*cương|chương|ngân\s*hàng\s*câu\s*hỏi|môn(?:\s*học)?\s*[:.\-–—])/iu.test(line)) && !/\d+\s*(?:\(\d+\))?\s*[.:\-–—)]\s*\(?[A-Fa-f]\)?(?![\p{L}\d])/u.test(line)) {
+                        newSegment();
+                        continue;
                     }
-                    const nums = [...line.matchAll(/(?:^|[^\p{L}\d.,])(\d{1,3})(?![\d.,]\d)/gu)].map(m => parseInt(m[1], 10));
-                    if (nums.length > 0 && nums[0] <= maxNum) newSegment();
+                    const lineNoOcc = line.replace(/(\d+(?:\.\d+)?)\s*\(\d+\)/g, '$1');
+                    const nums = [...lineNoOcc.matchAll(/(?:^|[^\p{L}\d.,])(\d{1,3})(?![\d.,]\d)/gu)].map(m => parseInt(m[1], 10));
+                    if (nums.length > 0 && (nums[0] === 1 || nums[0] < maxNum)) newSegment();
                     if (nums.length > 0) maxNum = Math.max(maxNum, ...nums);
                     segments[segments.length - 1].push(line);
                 }
@@ -1602,13 +1698,23 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             function parseAnswerTable(tableText) {
                 const map = new Map();
                 if (!tableText) return map;
-                // "Câu 1 - 3: C B D", "4–6: A, B, D", "1-4: ABCD": khoảng câu rồi dãy đáp án. Đủ số đáp án thì tách ra từng câu;
-                // không đủ thì bỏ dòng (không đoán câu nào nhận chữ nào; trước đây "3: C" bị đọc thành đáp án câu 3).
                 tableText = tableText.replace(/(?:(?:câu|question)\s*)?(\d+)\s*(?:-|–|—|→|đến|to)\s*(?:câu\s*)?(\d+)\s*[:.)]\s*((?:[A-Fa-f](?![\p{L}\d])[\s,;.]*)+|[A-Fa-f]{2,}(?![\p{L}\d]))/giu, (all, a, b, letters) => {
                     const from = parseInt(a, 10);
                     const to = parseInt(b, 10);
                     const picked = letters.match(/[A-Fa-f]/g) || [];
                     if (to > from && picked.length === to - from + 1) return picked.map((l, k) => `${from + k}.${l.toUpperCase()}`).join(' ') + ' ';
+                    return ' ';
+                });
+
+                tableText = tableText.replace(/(?:(?:câu|bài|question|q|exercise|problem)[^\S\r\n]*)?(\d+(?:\.\d+)?)[^\S\r\n]*\((\d+)\)[^\S\r\n]*[:.\)\-–—\/|\]]?[^\S\r\n]*\(?([a-fA-F])\)?(?:[^\S\r\n]*(?:,|\+|&|\/|và|and)[^\S\r\n]*\(?[a-fA-F]\)?(?![\p{L}\d]))*(?!\)?(?:\p{L}|\d))/giu, (full, rawKey, occStr, firstLetter) => {
+                    const baseKey = rawKey.includes('.') ? rawKey : parseInt(rawKey, 10);
+                    const occ = parseInt(occStr, 10);
+                    if (occ >= 1) {
+                        const tail = full.slice(full.indexOf(')') + 1).replace(/^[^\S\r\n]*[:.\)\-–—\/|\]]?[^\S\r\n]*/, '');
+                        const letters = tail.replace(/và|and/gi, ' ').replace(/[^a-fA-F]/g, '').toUpperCase() || firstLetter.toUpperCase();
+                        const occKey = `${baseKey}#${occ}`;
+                        if (!map.has(occKey)) map.set(occKey, letters);
+                    }
                     return ' ';
                 });
 
@@ -1621,7 +1727,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     const rawKey = m[1];
                     const qKey = rawKey.includes('.') ? rawKey : parseInt(rawKey, 10);
                     // "Câu 1: A, C", "2. B và D": một câu nhiều đáp án; trước đây chỉ lấy chữ đầu nên chọn C bị chấm sai.
-                    const more = tableText.slice(mcRegex.lastIndex).match(/^(?:[^\S\r\n]*(?:,|\+|&|và|and)[^\S\r\n]*\(?[a-fA-F]\)?(?![\p{L}\d]))+/iu);
+                    const more = tableText.slice(mcRegex.lastIndex).match(/^(?:[^\S\r\n]*(?:,|\+|&|\/|và|and)[^\S\r\n]*\(?[a-fA-F]\)?(?![\p{L}\d]))+/iu);
                     const letters = (m[2] + (more ? more[0].replace(/và|and/gi, ' ').replace(/[^a-fA-F]/g, '') : '')).toUpperCase();
                     if (!map.has(qKey)) map.set(qKey, letters);
                     if (!map.has(String(qKey))) map.set(String(qKey), letters);
@@ -1971,8 +2077,9 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 const expectedOpt = !currentQ ? null : (lastOpt ? (lastOpt.optLetter ? String.fromCharCode(lastOpt.optLetter.toUpperCase().charCodeAt(0) + 1) : null) : 'A');
                 const lineLetter = (trimmedLine.match(/^\*?\s*([A-Fa-f])\s*[.):]/) || [])[1];
                 const isNextOption = !!expectedOpt && !!lineLetter && lineLetter.toUpperCase() === expectedOpt;
-                const isSectionHeader = (SECTION_HEADER_REGEX.test(trimmedLine) && !isPartWordInSentence(trimmedLine)) || (SECTION_TITLE_LINE_REGEX.test(trimmedLine) && !isNextOption);
-                if (isSectionHeader || SECTION_END_REGEX.test(trimmedLine)) {
+                const isRomanDashHeader = ROMAN_DASH_PART_REGEX.test(trimmedLine) && !(currentQ && currentQ.options.length === 0);
+                const isSectionHeader = (SECTION_HEADER_REGEX.test(trimmedLine) && !isPartWordInSentence(trimmedLine)) || (SECTION_TITLE_LINE_REGEX.test(trimmedLine) && !isNextOption) || isRomanDashHeader;
+                if (isSectionHeader || SECTION_END_REGEX.test(trimmedLine) || (isStandaloneHeadingLine(trimmedLine) && !(currentQ && currentQ.options.length === 0))) {
                     // Trong bảng đáp án, "Phần II" là chỗ chia bảng theo phần của đề.
                     if (isEndOfQuiz) {
                         answerTableLines.push(trimmedLine);
@@ -2208,7 +2315,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     if (isTrueFalse) {
                         clean = clean.replace(/^(?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)(?:\s*\*{1,3})?\s*[:.\-–—]?(?:\s*\*{1,3})?\s*(?:(?:(?:câu\s*hỏi|câu|bài|question|exercise|problem|q)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)|\d+(?:\.\d+)?)(?:\s*\*{1,3})?\s*[:\.\)\/\-–—\]]?(?:\s*\*{1,3})?\s*)?/i, '');
                     } else {
-                        clean = clean.replace(/^(?:(Câu\s*hỏi|Câu|Q|Bài|Question|Exercise|Problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)|\d+(?:\.\d+)?)(?:\s*\*{1,3})?\s*[:\.\)\/\-–—\]]?(?:\s*\*{1,3})?\s*/i, '');
+                        clean = clean.replace(/^(?:(Câu\s*hỏi|Câu|Q|Bài|Question|Exercise|Problem)\s*(?:\d+(?:\.\d+)?|[ivxlcdm]+\b)|\d+(?:\.\d+)?)(?:\s*\*{1,3})?\s*(?:\.{1,2}|[:\)\/\-–—\]])?(?:\s*\*{1,3})?\s*/i, '');
                     }
                     clean = clean.replace(/^\*+\s*/, '');
                     if (hadWrappingBold) {
@@ -2229,7 +2336,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     } else {
                         qNum = parsedQuestions.length + 1;
                     }
-                    if (rawNum && typeof qNum === 'number' && partHasQuestions && qNum <= lastNumInPart) {
+                    if (rawNum && typeof qNum === 'number' && partHasQuestions && (qNum === 1 || qNum < lastNumInPart)) {
                         partIndex++;
                         lastNumInPart = 0;
                         partIsTF = false;
@@ -2496,8 +2603,9 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 const kindOf = q => (q.type === 'true_false' ? 'tf' : 'mc');
                 const plan = {};
                 for (const kind of ['mc', 'tf']) {
-                    const tableParts = segmentMaps.map(m => m[kind]).filter(m => m.size > 0);
+                    const rawTableParts = segmentMaps.map(m => m[kind]).filter(m => m.size > 0);
                     const quizParts = [...new Set(withOptions.filter(q => kindOf(q) === kind).map(q => q.part || 0))].sort((x, y) => x - y);
+                    const tableParts = collapseContiguousAnswerSegments(rawTableParts, quizParts.length);
                     if (tableParts.length === 0 || quizParts.length === 0) {
                         plan[kind] = null;
                     } else if (tableParts.length === quizParts.length) {
@@ -2522,17 +2630,27 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 const keyOf = q => `${kindOf(q)}:${q.qNum}`;
                 const sameNumber = new Map();
                 withOptions.forEach(q => sameNumber.set(keyOf(q), (sameNumber.get(keyOf(q)) || 0) + 1));
+                const partKeyOf = q => `${q.part || 0}:${kindOf(q)}:${q.qNum}`;
+                const sameNumInPart = new Map();
+                withOptions.forEach(q => sameNumInPart.set(partKeyOf(q), (sameNumInPart.get(partKeyOf(q)) || 0) + 1));
+                const partNumSeen = new Map();
                 parsedQuestions.forEach((q, idx) => {
                     if (q.options.length < 2) return;
+                    const pk = partKeyOf(q);
+                    const occ = (partNumSeen.get(pk) || 0) + 1;
+                    partNumSeen.set(pk, occ);
                     const p = plan[kindOf(q)];
                     if (!p) return;
                     const map = p.byPart ? p.byPart.get(q.part || 0) : p.whole;
                     if (!map) return;
-                    // Một phần mà hai câu trùng số (gõ nhầm, câu bị gộp) thì không biết đáp án của câu nào.
-                    if (p.whole && sameNumber.get(keyOf(q)) > 1) return;
+                    const dupCount = sameNumInPart.get(pk) || 1;
                     const targetNum = q.qNum || (idx + 1);
-                    // Câu có số thì chỉ tra đúng số đó; chỉ câu không đánh số mới tra theo thứ tự.
-                    const lookup = m => m.get(targetNum) || m.get(String(targetNum)) || (q.numbered ? undefined : m.get(idx + 1));
+                    const lookup = m => {
+                        const byOcc = m.get(`${targetNum}#${occ}`);
+                        if (byOcc !== undefined) return byOcc;
+                        if (dupCount > 1 || (p.whole && sameNumber.get(keyOf(q)) > 1)) return undefined;
+                        return m.get(targetNum) || m.get(String(targetNum)) || (q.numbered ? undefined : m.get(idx + 1));
+                    };
                     if (q.type !== 'true_false' && !q.options.some(o => o.isCorrect)) {
                         const ansLetters = lookup(map);
                         for (const ansLetter of ansLetters || '') {
@@ -4737,7 +4855,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
         // Xem docs/thiet-ke/gan-nhan-dong.md. AI không viết chữ nên không thể bịa câu hỏi hay đáp án.
         const LABEL_TYPES = ['cau_hoi', 'cau_hoi_dung_sai', 'noi_dung_cau_hoi', 'phuong_an', 'noi_dung_phuong_an', 'dap_an', 'bang_dap_an', 'bo_qua'];
         const TF_PREFIX_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*[:.\-–—]?\s*/i;
-        const QUESTION_NUMBER_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:(?:câu\s*hỏi|câu|bài|question|exercise|problem|q)\s*(\d+(?:\.\d+)?|[ivxlcdm]+(?![\p{L}\d]))|(\d+(?:\.\d+)?)(?=\s*\*{0,3}\s*[.):\/]))\s*\*{0,3}\s*[:.)\/\-–—]?\s*\*{0,3}\s*/iu;
+        const QUESTION_NUMBER_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:(?:câu\s*hỏi|câu|bài|question|exercise|problem|q)\s*(\d+(?:\.\d+)?|[ivxlcdm]+(?![\p{L}\d]))|(\d+(?:\.\d+)?)(?=\s*\*{0,3}\s*(?:\.{1,2}|[):\/])))\s*\*{0,3}\s*(?:\.{1,2}|[:)\/\-–—])?\s*\*{0,3}\s*/iu;
         const STRONG_QUESTION_START_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:câu\s*hỏi\s*đúng[\s\/\-–—]*sai\s*[:.\-–—]?\s*)?(?:câu|question|bài)\s*(\d+)\s*[:.]/iu;
         const EXAM_CODE_LINE_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?\[?\s*(?:mã\s*đề(?:\s*thi)?|đề\s*(?:thi\s*)?số|exam\s*code|test\s*code)\s*[:.\-–—]?\s*(?=[\p{L}\p{N}_]*\d)([\p{L}\p{N}_]+(?:-(?!\s*(?:trang|page)(?![\p{L}]))[\p{L}\p{N}_]+)*)/iu;
         // "Phần 1 của tác phẩm…", "Phần vi mô của nền kinh tế…" là câu văn trong đề bài, không phải tiêu đề phần.
@@ -4748,6 +4866,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
         }
         // Tiêu đề phần đánh dấu bằng chữ cái/La Mã: "B. TỰ LUẬN", "II. Tự luận (3 điểm)", "A. TRẮC NGHIỆM".
         const SECTION_TITLE_LINE_REGEX = /^(?:[A-E]|[IVX]{1,4})\s*[.):\-–—]\s*(?:PHẦN\s+)?(?:(?:TỰ\s*LUẬN|TRẮC\s*NGHIỆM|ĐỌC\s*HIỂU|LÀM\s*VĂN|VIẾT|ĐÚNG\s*[-–—\/]?\s*SAI|TRẢ\s*LỜI\s*NGẮN)(?![\p{L}])|(?:Tự\s*luận|Trắc\s*nghiệm|Đọc\s*hiểu|Làm\s*văn)\s*(?:\([^)]*\))?\s*[.:]?\s*$)/u;
+        const ROMAN_DASH_PART_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?[IVX]{1,4}\s*[-–—]\s*\p{L}[^\n?]{0,80}$/u;
         const PART_HEADER_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:phần|part|section)\s+(?:[ivxlcdm]+|\d+|[a-d])(?![\p{L}\d])/iu;
         // Số thứ tự của tiêu đề phần: "Phần II" → 2, "Phần 3" → 3, "Phần B", "B. TỰ LUẬN" → 2; không đọc được thì null.
         function partHeaderNumber(plain) {
@@ -4862,11 +4981,96 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
         const EXPLICIT_ANSWER_REGEX = /(?:chọn|đáp\s*án|phương\s*án|answer|key)(?:\s*(?:đáp|phương)\s*án)?(?:\s*(?:đúng|là|cần\s*chọn|chính\s*xác))*\s*[:.\-–—]?\s*[A-F](?![\p{L}\d])|(?:^|[\s,;])[a-dA-D]\s*[).:\-–—]?\s*(?:Đ|S|đúng|sai)(?![\p{L}])|^(?:đáp\s*án\s*[:.]?\s*)?[ĐS]{2,6}$/iu;
         const OPTION_PREFIX_REGEX = /^(\*+\s*)?(?:\(\*?([a-fA-F])\*?\)|\[\*?([a-fA-F])\*?\]|([a-fA-F])\*?\s*[.):\/\-–—])\s*/;
         const LOOKS_LIKE_OPTION_REGEX = /^\*?\s*(?:(?:\(\*?[a-fA-F]\*?\)|\[\*?[a-fA-F]\*?\]|[a-fA-F]\*?\s*[.):\/\-–—])(?:\s|(?=\p{Lu}))|[a-fA-F]\*?\.(?=[\d√(+\-−]))/u;
-        const BARE_NUMBER_REGEX = /^\d+(?:\.\d+)?\s*[.)\/:]\s/;
+        const BARE_NUMBER_REGEX = /^\d+(?:\.\d+)?\s*(?:\.{1,2}|[)\/:])(?:\s|(?=\p{Lu}\p{L}))/u;
         const ANSWER_LINE_START_REGEX = /^(?:đáp\s*án|chọn(?:\s*(?:đáp|phương)\s*án)?\s*[:.]?\s*[a-fA-F](?![\p{L}])|lời\s*giải|hướng\s*dẫn\s*(?:giải|chấm)|giải\s*thích|(?:bài\s*)?giải(?:\s*chi\s*tiết)?\s*[:.]|hướng\s*dẫn\s*[:.]|nhận\s*xét\s*[:.]|answer|key)/iu;
         const ANSWER_TABLE_HEADING_REGEX = /^(?:[-=_*~#]{2,}\s*)?(?:bảng\s*)?(?:đáp\s*án|answer\s*key)(?:\s*(?:trắc\s*nghiệm|chi\s*tiết|tham\s*khảo|phần\s*[ivx\d]+))?\s*[:.]?\s*(?:[-=_*~#]{2,})?\s*$/iu;
         const FORMAT_TAG_TOKEN_REGEX = /⟦(\/?)(B|U|HL|CLR)⟧/g;
         const PART_BOUNDARY_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:(?:phần|part|section)\s+(?:[ivxlcdm]+|\d+|[a-d])(?![\p{L}\d])|(?:hết\s+phần|tự\s*luận|trả\s*lời\s*ngắn)(?![\p{L}\d])|[-=_*~#]{2,}\s*hết(?![\p{L}\d])|hết\s*[.!]?$)/iu;
+        const MCMIX_BR_REGEX = /^\[<br\s*\/?>\]$/i;
+        const STANDALONE_SECTION_HEADING_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:nội\s*dung\s*(?:thực\s*hành|ôn\s*tập|kiểm\s*tra)|phần\s*thực\s*hành|ngân\s*hàng\s*câu\s*hỏi(?:\s*trắc\s*nghiệm)?|đề\s*cương\s*ôn\s*(?:thi|tập)[^\n?]{0,60}|môn(?:\s*học)?\s*[:.\-–—]\s*[^\n?]{1,50}|chương\s*(?:[:.\-–—]|(?:[ivxlcdm]+|\d+)(?![\p{L}\d]))[^\n?]{0,60})\s*$/iu;
+        const ALLCAPS_CHAPTER_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?CHƯƠNG\s+[\p{Lu}\d][\p{Lu}\d\s:.\-–—,&\/()]{1,60}$/u;
+        const DOC_COVER_HEADER_REGEX = /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:bộ\s+giáo\s+dục|sở\s+giáo\s+dục|trường\s+(?:đại\s+học|cao\s+đẳng|thpt|thcs|trung\s+cấp)|khoa\s+|bộ\s*môn\s+|trắc\s*nghiệm\s+|học\s*phần\s*[:.\-–—]|năm\s*học\s*[:.\-–—]|thời\s*gian\s*(?:làm\s*bài)?\s*[:.\-–—])/iu;
+        const isStandaloneHeadingLine = plain => (STANDALONE_SECTION_HEADING_REGEX.test(plain) && !isPartWordInSentence(plain)) || ALLCAPS_CHAPTER_REGEX.test(plain);
+        const isDocCoverHeaderLine = plain => DOC_COVER_HEADER_REGEX.test(plain) || /^\([^()\n]{2,80}\)$/.test(plain);
+        function isLessonHeaderLine(plainLines, i) {
+            const plain = plainLines[i] || '';
+            if (!/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?bài\s*(?:\d+|[ivxlcdm]+)\s*[:.\-–—]/iu.test(plain) || /\?\s*$/.test(plain)) return false;
+            for (let j = i + 1, seen = 0; j < plainLines.length && seen < 4; j++) {
+                const p = plainLines[j];
+                if (!p) continue;
+                if (LOOKS_LIKE_OPTION_REGEX.test(p)) return false;
+                if (/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:câu|question)\s*\d+\s*[:.]/iu.test(p) || TF_PREFIX_REGEX.test(p)) return true;
+                seen++;
+            }
+            return false;
+        }
+        function answerMapNumBounds(m) {
+            let min = Infinity;
+            let max = -Infinity;
+            for (const key of m.keys()) {
+                const base = String(key).split('#')[0];
+                if (/^\d+$/.test(base)) {
+                    const n = parseInt(base, 10);
+                    if (n < min) min = n;
+                    if (n > max) max = n;
+                }
+            }
+            return min <= max ? { min, max } : null;
+        }
+        function mergeContiguousAnswerMaps(a, b) {
+            const collect = m => {
+                const grouped = new Map();
+                const occEntries = new Map();
+                for (const [key, val] of m.entries()) {
+                    const kStr = String(key);
+                    const om = kStr.match(/^(.+)#(\d+)$/);
+                    if (om) {
+                        const base = om[1];
+                        if (!occEntries.has(base)) occEntries.set(base, []);
+                        occEntries.get(base).push([parseInt(om[2], 10), val]);
+                    } else if (!grouped.has(kStr)) {
+                        grouped.set(kStr, [val]);
+                    }
+                }
+                for (const [base, list] of occEntries.entries()) {
+                    list.sort((x, y) => x[0] - y[0]);
+                    grouped.set(base, list.map(x => x[1]));
+                }
+                return grouped;
+            };
+            const ga = collect(a);
+            const gb = collect(b);
+            const out = new Map();
+            for (const base of new Set([...ga.keys(), ...gb.keys()])) {
+                const combined = [...(ga.get(base) || []), ...(gb.get(base) || [])];
+                if (combined.length === 1) {
+                    const qKey = /^\d+$/.test(base) ? parseInt(base, 10) : base;
+                    out.set(qKey, combined[0]);
+                    out.set(String(qKey), combined[0]);
+                } else if (combined.length > 1) {
+                    combined.forEach((val, idx) => out.set(`${base}#${idx + 1}`, val));
+                }
+            }
+            return out;
+        }
+        function collapseContiguousAnswerSegments(tableParts, targetCount) {
+            if (!Array.isArray(tableParts) || tableParts.length <= targetCount) return tableParts;
+            const parts = [...tableParts];
+            while (parts.length > targetCount) {
+                let mergeIdx = -1;
+                for (let i = 0; i < parts.length - 1; i++) {
+                    const b1 = answerMapNumBounds(parts[i]);
+                    const b2 = answerMapNumBounds(parts[i + 1]);
+                    if (b1 && b2 && b2.min > 1 && b2.min > b1.min && b2.min >= b1.max) {
+                        mergeIdx = i;
+                        break;
+                    }
+                }
+                if (mergeIdx < 0) break;
+                parts.splice(mergeIdx, 2, mergeContiguousAnswerMaps(parts[mergeIdx], parts[mergeIdx + 1]));
+            }
+            return parts;
+        }
 
         function prepareLines(rawText) {
             // Word đôi khi mất dấu xuống dòng nên "Câu 118:" dính vào cuối dòng trước; chỉ tách khi "Câu"/"Question"
@@ -4951,6 +5155,47 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             let nextLetter = 'A';
             let passage = false;
             const plainLines = lines.map(l => stripFormattingTags(l).trim());
+            const hasBrSep = plainLines.some(p => MCMIX_BR_REGEX.test(p));
+            const isGluedBareQuestion = (i, plain) => {
+                if (!(inQuestion && optionCount >= 2) || lastNum === null) return false;
+                const m = plain.match(/^(\d{1,3})(?=\p{Lu}\p{L})/u);
+                if (!m) return false;
+                const n = parseInt(m[1], 10);
+                if (n <= lastNum || n > lastNum + 5) return false;
+                for (let j = i + 1, seen = 0; j < plainLines.length && seen < 5; j++) {
+                    const p = plainLines[j];
+                    if (!p) continue;
+                    if (/^\*?\s*[aA]\s*[.):]/.test(p)) return true;
+                    if (STRONG_QUESTION_START_REGEX.test(p) || BARE_NUMBER_REGEX.test(p)) return false;
+                    seen++;
+                }
+                return false;
+            };
+            const looksLikeUnnumberedStemStart = (i, plain) => {
+                if (!hasBrSep) return false;
+                if (inQuestion && optionCount < 2) return false;
+                if (inQuestion && !/^[\p{Lu}"“'\d]/u.test(plain)) return false;
+                if (!plain || MCMIX_BR_REGEX.test(plain) || LOOKS_LIKE_OPTION_REGEX.test(plain) || ANSWER_LINE_START_REGEX.test(plain) || ANSWER_TABLE_HEADING_REGEX.test(plain) || isStandaloneHeadingLine(plain) || isDocCoverHeaderLine(plain) || isPartHeaderLine(plain)) return false;
+                const maxLook = inQuestion ? 4 : 6;
+                for (let j = i + 1, seen = 0; j < plainLines.length && seen < maxLook; j++) {
+                    const p = plainLines[j];
+                    if (!p) continue;
+                    if (MCMIX_BR_REGEX.test(p) || QUESTION_START_REGEX.test(p) || ANSWER_TABLE_HEADING_REGEX.test(p)) return false;
+                    if (/^\*?\s*[aA]\s*[.):]/.test(p) && (LOOKS_LIKE_OPTION_REGEX.test(p) || /^[A]\*?\.\p{Ll}/u.test(p))) {
+                        for (let k = j + 1, seenB = 0; k < plainLines.length && seenB < 4; k++) {
+                            const pb = plainLines[k];
+                            if (!pb) continue;
+                            if (MCMIX_BR_REGEX.test(pb) || QUESTION_START_REGEX.test(pb)) return false;
+                            if (/^\*?\s*[bB]\s*[.):]/.test(pb) && (LOOKS_LIKE_OPTION_REGEX.test(pb) || /^[B]\*?\.\p{Ll}/u.test(pb))) return true;
+                            seenB++;
+                        }
+                        return false;
+                    }
+                    if (LOOKS_LIKE_OPTION_REGEX.test(p)) return false;
+                    seen++;
+                }
+                return false;
+            };
             lines.forEach((line, i) => {
                 const plain = stripFormattingTags(line).trim();
                 // Tiêu đề/chân trang chen giữa câu: bỏ qua mà không đóng câu đang đọc.
@@ -4958,7 +5203,8 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 const optM = plain.match(OPTION_PREFIX_REGEX);
                 const optL = optM ? (optM[2] || optM[3] || optM[4]).toUpperCase() : null;
                 // "B. Tự luận" ngay sau "A." là phương án kế tiếp, không phải tiêu đề phần "B. TỰ LUẬN".
-                const sectionTitle = SECTION_TITLE_LINE_REGEX.test(plain) && !(inQuestion && optL && optL === nextLetter);
+                const sectionTitle = (SECTION_TITLE_LINE_REGEX.test(plain) && !(inQuestion && optL && optL === nextLetter))
+                    || (ROMAN_DASH_PART_REGEX.test(plain) && !(inQuestion && optionCount === 0));
                 const next = stripFormattingTags(lines[i + 1] || '').trim();
                 let label;
                 const isBare = BARE_NUMBER_REGEX.test(plain);
@@ -4966,13 +5212,16 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 // "Phần 1: 1.A 2.B" trong bảng đáp án: tên phần rồi các đáp án.
                 const partRest = plain.replace(/^(?:phần|part|section)\s+(?:[ivxlcdm]+|\d+|[a-d])(?![\p{L}\d])\s*[:.\-–—)]?\s*/iu, '');
                 const tableRowAfterPart = partRest !== plain && /\d/.test(partRest) && /^[\s\d.,;:|\/\-–—()A-Fa-fĐđSs]+$/u.test(partRest.replace(/câu|đáp\s*án/giu, ''));
-                if (inTable && (looksLikeTableRow || tableRowAfterPart)) label = 'bang_dap_an';
+                if (MCMIX_BR_REGEX.test(plain)) label = 'bo_qua';
+                else if (inTable && (looksLikeTableRow || tableRowAfterPart)) label = 'bang_dap_an';
                 // Sau tiêu đề đáp án, "Câu 1: B. Hà Nội là thủ đô." là mục lời giải có đáp án, không phải câu mới.
                 else if (inTable && /^(?:câu|question|bài)\s*\d+\s*(?:[:.)\-–—]\s*[A-Fa-f](?![\p{L}\d])|(?:-|–|—|→|đến|to)\s*(?:câu\s*)?\d+\s*[:.)])/iu.test(plain)) label = 'bang_dap_an';
                 else if ((PART_BOUNDARY_REGEX.test(plain) && !isPartWordInSentence(plain)) || sectionTitle) {
                     label = 'bo_qua';
                     if (isPartHeaderLine(plain)) tfPart = partTitleSaysTF(plainLines, i);
                 }
+                else if (isLessonHeaderLine(plainLines, i)) label = 'bo_qua';
+                else if (isStandaloneHeadingLine(plain) && !(inQuestion && optionCount === 0)) label = 'bo_qua';
                 else if (TF_PREFIX_REGEX.test(plain)) label = 'cau_hoi_dung_sai';
                 else if (ANSWER_ENTRY_REGEX.test(plain)) label = 'bang_dap_an';
                 else if (isGroupInstruction(plain)) label = 'bo_qua';
@@ -4980,12 +5229,14 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 else if (PASSAGE_INTRO_REGEX.test(plain) && !(inQuestion && optionCount === 0)) { label = 'noi_dung_cau_hoi'; passage = true; }
                 else if (passage && !QUESTION_START_REGEX.test(plain) && !ANSWER_TABLE_HEADING_REGEX.test(plain) && !LOOKS_LIKE_OPTION_REGEX.test(plain)) label = 'noi_dung_cau_hoi';
                 else if (QUESTION_START_REGEX.test(plain) && !(isBare && inQuestion && optionCount === 0) && !(isBare && inAnswer && !bareQuestionAfterAnswer(i, plain))) label = 'cau_hoi';
+                else if (isGluedBareQuestion(i, plain)) label = 'cau_hoi';
                 else if (inTable) label = 'bang_dap_an';
                 else if (ANSWER_TABLE_HEADING_REGEX.test(plain) && !(inQuestion && /^[a-fA-F](?![\p{L}\d])/u.test(next))) label = 'bang_dap_an';
                 else if (inQuestion && optionCount > 0 && ANSWER_LINE_START_REGEX.test(plain)) label = 'dap_an';
                 else if (inQuestion && labels[i - 1] === 'dap_an' && /^[a-fA-F][.)]?$/.test(plain)) label = 'dap_an';
                 else if (inQuestion && inAnswer) label = 'dap_an';
-                else if (inQuestion && LOOKS_LIKE_OPTION_REGEX.test(plain)) label = 'phuong_an';
+                else if (inQuestion && (LOOKS_LIKE_OPTION_REGEX.test(plain) || (optL && optL === nextLetter && /^[A-D]\*?\.\p{Ll}/u.test(plain)))) label = 'phuong_an';
+                else if (looksLikeUnnumberedStemStart(i, plain)) label = 'cau_hoi';
                 else if (inQuestion) label = lastWasOption ? 'noi_dung_phuong_an' : 'noi_dung_cau_hoi';
                 else label = 'bo_qua';
 
@@ -4994,8 +5245,11 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 if (label === 'phuong_an' && optL) nextLetter = String.fromCharCode(optL.charCodeAt(0) + 1);
                 if (label === 'cau_hoi' || label === 'cau_hoi_dung_sai') {
                     inQuestion = true; optionCount = 0; inTable = false; nextLetter = 'A';
-                    const num = plain.replace(TF_PREFIX_REGEX, '').match(QUESTION_NUMBER_REGEX);
-                    if (num && /^\d+$/.test(num[1] || num[2] || '')) lastNum = parseInt(num[1] || num[2], 10);
+                    const stemHead = plain.replace(TF_PREFIX_REGEX, '');
+                    const num = stemHead.match(QUESTION_NUMBER_REGEX);
+                    const gluedNum = !num ? stemHead.match(/^(\d{1,3})(?=\p{Lu}\p{L})/u) : null;
+                    const capturedNum = num ? (num[1] || num[2] || '') : (gluedNum ? gluedNum[1] : '');
+                    if (/^\d+$/.test(capturedNum)) lastNum = parseInt(capturedNum, 10);
                 }
                 if (label === 'bo_qua') inQuestion = false;
                 inAnswer = label === 'dap_an';
@@ -5108,14 +5362,14 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             };
             lines.forEach((raw, i) => {
                 const plain = stripFormattingTags(raw).trim();
-                if (PAGE_FURNITURE_REGEX.test(plain)) { out[i] = 'bo_qua'; return; }
+                if (PAGE_FURNITURE_REGEX.test(plain) || MCMIX_BR_REGEX.test(plain)) { out[i] = 'bo_qua'; return; }
                 // Dòng trông rõ là phương án ("B. 2") không thể là đầu câu; tiêu đề "ĐÁP ÁN" không thể là câu hỏi hay phương án.
                 const optMatch = plain.match(OPTION_PREFIX_REGEX);
                 const optLetter = optMatch ? (optMatch[2] || optMatch[3] || optMatch[4]).toUpperCase() : null;
                 // "B. Tự luận" ngay sau "A." là phương án kế tiếp của câu đang đọc, không phải tiêu đề phần "B. TỰ LUẬN".
                 const partHeader = isPartHeaderLine(plain) && !(optLetter && optLetter === expectedLetter && !PART_HEADER_REGEX.test(plain));
                 if ((['cau_hoi', 'cau_hoi_dung_sai', 'noi_dung_phuong_an', 'dap_an'].includes(out[i]) || (out[i] === 'noi_dung_cau_hoi' && /^\*?\s*[A-F]\s*[.)]\s/.test(plain)))
-                    && optLetter && optLetter === expectedLetter && LOOKS_LIKE_OPTION_REGEX.test(plain) && !STRONG_QUESTION_START_REGEX.test(plain)) out[i] = 'phuong_an';
+                    && optLetter && optLetter === expectedLetter && (LOOKS_LIKE_OPTION_REGEX.test(plain) || /^[A-D]\*?\.\p{Ll}/u.test(plain)) && !STRONG_QUESTION_START_REGEX.test(plain)) out[i] = 'phuong_an';
                 if (ANSWER_TABLE_HEADING_REGEX.test(plain) && ['cau_hoi', 'cau_hoi_dung_sai', 'phuong_an', 'noi_dung_phuong_an'].includes(out[i])) out[i] = 'bang_dap_an';
                 // Tiêu đề "ĐÁP ÁN" gắn là dòng đáp án mà ngay sau là bảng (dòng "Đáp án:" có chữ cái ở dòng sau thì không);
                 // trong bảng, hàng "1.A 2.B" gắn là dòng đáp án / bỏ qua vẫn là hàng của bảng. Không vậy thì hàng đó bị ghép
@@ -5125,6 +5379,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 // Chỉ hàng lưới nhiều mục: "Câu 1: A" lẻ sau bảng có thể là đầu lời giải từng câu (AI bỏ qua là đúng).
                 if (inTable && ['dap_an', 'bo_qua'].includes(out[i]) && ANSWER_GRID_ROW_REGEX.test(plain)) out[i] = 'bang_dap_an';
                 if (partHeader && ['noi_dung_cau_hoi', 'noi_dung_phuong_an', 'phuong_an', 'dap_an'].includes(out[i])) out[i] = 'bo_qua';
+                if (isStandaloneHeadingLine(plain) && ['noi_dung_phuong_an', 'dap_an'].includes(out[i])) out[i] = 'bo_qua';
                 // Sau các phương án, dòng mở đầu bằng "Đáp án:", "Chọn C", "Lời giải" là dòng đáp án: gắn là dòng nối tiếp thì
                 // phương án cuối mang luôn chữ in đậm/gạch chân của dòng đáp án và bị hiểu nhầm là đáp án.
                 if (out[i] === 'noi_dung_phuong_an' && optionHasLetter && ANSWER_LINE_START_REGEX.test(plain)) out[i] = 'dap_an';
@@ -5140,7 +5395,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 // không phải đáp án ("Câu 2: B", "Câu 2: Chọn B" là dòng đáp án thật) thì có thể là đầu câu bị gắn nhầm.
                 const strongRest = strong ? plain.slice(strong[0].length).trim() : '';
                 const answerish = ANSWER_ENTRY_REGEX.test(plain) || ANSWER_LINE_START_REGEX.test(strongRest) || /^[A-Fa-f](?![\p{L}\d])/u.test(strongRest);
-                const misplacedStart = strong && (['noi_dung_cau_hoi', 'noi_dung_phuong_an', 'bo_qua'].includes(out[i])
+                const misplacedStart = strong && !isLessonHeaderLine(plainLines, i) && (['noi_dung_cau_hoi', 'noi_dung_phuong_an', 'bo_qua'].includes(out[i])
                     || (out[i] === 'phuong_an' && !optLetter) || (['dap_an', 'bang_dap_an'].includes(out[i]) && !answerish && !inTable));
                 // "câu hỏi đúng sai: Câu 1: …" luôn là đầu câu đúng/sai, kể cả khi phần mới đánh số lại từ 1.
                 if (strong && TF_PREFIX_REGEX.test(plain) && ['noi_dung_cau_hoi', 'noi_dung_phuong_an', 'phuong_an', 'dap_an'].includes(out[i])) out[i] = 'cau_hoi_dung_sai';
@@ -5156,10 +5411,13 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 // liệu, đoạn văn), là phần tiếp của đề bài: AI tách đôi câu thì câu có số sẽ mất hết đề bài.
                 if (out[i] === 'cau_hoi' && pendingNumberedStem && !QUESTION_START_REGEX.test(plain)) out[i] = 'noi_dung_cau_hoi';
                 if (out[i] === 'cau_hoi' || out[i] === 'cau_hoi_dung_sai') {
-                    const m = plain.replace(TF_PREFIX_REGEX, '').match(QUESTION_NUMBER_REGEX);
-                    pendingNumberedStem = !!m;
+                    const stemHead = plain.replace(TF_PREFIX_REGEX, '');
+                    const m = stemHead.match(QUESTION_NUMBER_REGEX);
+                    const gm = !m ? stemHead.match(/^(\d{1,3})(?=\p{Lu}\p{L})/u) : null;
+                    const cap = m ? (m[1] || m[2] || '') : (gm ? gm[1] : '');
+                    pendingNumberedStem = !!(m || gm);
                     expectedLetter = 'A';
-                    if (m && /^\d+$/.test(m[1] || m[2] || '')) lastNumber = parseInt(m[1] || m[2], 10);
+                    if (/^\d+$/.test(cap)) lastNumber = parseInt(cap, 10);
                     optionHasLetter = false;
                 } else if (out[i] === 'phuong_an') {
                     pendingNumberedStem = false;
@@ -5344,9 +5602,11 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     finish();
                     let rest = plain.replace(TF_PREFIX_REGEX, '');
                     const m = rest.match(QUESTION_NUMBER_REGEX);
-                    const captured = m ? (m[1] || m[2]) : '';
+                    const gm = !m ? rest.match(/^(\d{1,3})(?=\p{Lu}\p{L})/u) : null;
+                    const captured = m ? (m[1] || m[2]) : (gm ? gm[1] : '');
                     const number = captured ? (/^[ivxlcdm]+$/i.test(captured) ? captured.toUpperCase() : captured) : String(lastNumber + 1);
                     if (m) rest = rest.slice(m[0].length);
+                    else if (gm) rest = rest.slice(gm[0].length);
                     if (/^\d+/.test(number)) lastNumber = parseInt(number, 10);
                     const n = /^\d+$/.test(number) ? parseInt(number, 10) : null;
                     let lead = pendingStem;
@@ -5789,6 +6049,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 }
                 meta.rescuedOnce = true;
                 updateRescueButtonState();
+                refreshAnswerKeyPanel(true);
             } catch (err) {
                 if (isCancelled()) return;
                 console.error(err);
@@ -5807,6 +6068,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             const myJobId = ++convertJobId;
             lastConvertMeta = null;
             updateRescueButtonState();
+            resetAnswerKeyPanel();
             UI.convertResultCard.style.display = 'block';
             UI.convertStatus.innerHTML = '<span class="loading-text"><span class="spinner"></span> Đang đọc file...</span>';
             UI.convertedText.value = '';
@@ -5906,10 +6168,11 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 }
                 if (assembled.unanswered.length > 0) {
                     const shown = assembled.unanswered.slice(0, 15).join(', ') + (assembled.unanswered.length > 15 ? ` và ${assembled.unanswered.length - 15} câu khác` : '');
-                    notes.push(`⚠️ ${assembled.unanswered.length} câu chưa có đáp án trong file gốc: Câu ${shown}. Hãy thêm dấu <b>*</b> trước đáp án đúng trong ô dưới đây rồi bấm <b>Làm bài ngay</b>.`);
+                    notes.push(`⚠️ ${assembled.unanswered.length} câu chưa có đáp án trong file gốc: Câu ${shown}. Hãy dùng khung <b>🔑 Nhập đáp án</b> bên dưới (dán chữ, tải file/ảnh hoặc bấm chọn nhanh) rồi bấm <b>Làm bài ngay</b>.`);
                 }
                 UI.convertStatus.innerHTML = notes.join('<br>');
-                showToast(assembled.unanswered.length > 0 ? 'Có câu chưa có đáp án, hãy kiểm tra!' : 'Chuyển đổi hoàn tất!', 4000);
+                refreshAnswerKeyPanel(true);
+                showToast(assembled.unanswered.length > 0 ? 'Có câu chưa có đáp án, hãy nhập đáp án bên dưới!' : 'Chuyển đổi hoàn tất!', 4000);
             } catch (error) {
                 if (myJobId !== convertJobId) return;
                 console.error(error);
@@ -5939,6 +6202,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             lastConvertMeta = null;
             lastPdfPageScan = null;
             updateRescueButtonState();
+            resetAnswerKeyPanel();
             UI.convertResultCard.style.display = 'none';
             UI.convertedText.value = '';
             UI.convertStatus.innerHTML = '';
@@ -5946,6 +6210,826 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             convertedContent = '';
             convertedTitle = '';
             UI.convertFileInput.value = '';
+        }
+
+        let answerKeyTab = 'paste';
+        let manualAnswerOnlyMissing = true;
+        let answerKeyPanelUserOpen = null;
+        let convertedEditTimer = null;
+
+        function parseStandaloneTFKey(text, count = 4) {
+            const trimmed = String(text || '').trim();
+            if (!trimmed) return null;
+            const clean = trimmed.replace(/^(?:đáp\s*án(?:\s*đúng)?|answer|key)\s*[:.\-–—]?\s*/i, '').trim();
+            if (!clean) return null;
+            if (/^[ĐSDFTF]{2,6}$/i.test(clean)) {
+                if (clean.length > count) return null;
+                const out = clean.split('').map(c => { const l = c.toLowerCase(); return l === 'đ' || l === 't' || l === 'd'; });
+                while (out.length < count) out.push(null);
+                return out;
+            }
+            const verdicts = new Array(count).fill(null);
+            let assigned = 0;
+            const clauseRe = /(?:(?:ý|câu)\s*)?([a-fA-F1-6](?:(?:\s*(?:,|;|\+|&|và|and)\s*)[a-fA-F1-6])*)\s*[:.\)\-–—\s\]]+\s*(đúng|sai|đ|s|true|false|t|f)(?![a-zA-Z\p{L}])/giu;
+            for (const m of clean.matchAll(clauseRe)) {
+                const val = /^(?:đ|đúng|true|t|d)$/i.test(m[2]);
+                const items = [...m[1].matchAll(/(?:^|[^\p{L}\d])([a-fA-F1-6])(?![\p{L}\d])/gu)].map(x => x[1]);
+                for (const it of items) {
+                    const up = it.toUpperCase();
+                    const idx = up >= 'A' && up <= 'Z' ? up.charCodeAt(0) - 65 : parseInt(up, 10) - 1;
+                    if (idx >= 0 && idx < count) { verdicts[idx] = val; assigned++; }
+                }
+            }
+            if (assigned > 0) return verdicts;
+            const tokens = clean.split(/[\s,\-–—\/\.;|]+/).filter(Boolean);
+            if (tokens.length >= 2 && tokens.length <= count) {
+                const bools = [];
+                for (const t of tokens) {
+                    const low = t.toLowerCase();
+                    if (low === 'đ' || low === 'đúng' || low === 'true' || low === 't' || low === 'd') bools.push(true);
+                    else if (low === 's' || low === 'sai' || low === 'false' || low === 'f') bools.push(false);
+                    else return null;
+                }
+                while (bools.length < count) bools.push(null);
+                return bools;
+            }
+            return null;
+        }
+
+        function parseConvertedQuestionBlocks(convertedText) {
+            const lines = String(convertedText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+            const blocks = [];
+            let cur = null;
+            let part = 0;
+            let partHasQ = false;
+            let lastNumInPart = 0;
+            const occMap = new Map();
+            const qStartRe = /^(?:(câu\s*hỏi\s*đúng[\s\/\-–—]*sai|true[\s\/\-–—]*false(?:\s*questions?)?)\s*[:.\-–—]?\s*)?(?:câu\s*hỏi|câu|bài|question|exercise|problem|q)\s*(\d+(?:\.\d+)?)\s*[:.)\/\-–—]?\s*(.*)$/iu;
+            const bareQRe = /^(\d+(?:\.\d+)?)\s*[.)\/:](?:\s|(?=\p{Lu}\p{L}))(.*)$/u;
+            const optRe = /^(\*?\s*)(\(?([A-Fa-f])\)?\s*[.):\/\-–—])(.*)$/;
+
+            const finalize = () => {
+                if (!cur) return;
+                if (cur.options.length >= 2) {
+                    if (cur.type === 'true_false') {
+                        const anyStar = cur.options.some(o => o.hasStar);
+                        if (anyStar) {
+                            cur.tfVerdicts = cur.options.map(o => !!o.hasStar);
+                            cur.hasAnswer = true;
+                        } else if (cur.answerLineIdx >= 0) {
+                            const v = parseStandaloneTFKey(lines[cur.answerLineIdx], cur.options.length);
+                            cur.tfVerdicts = v;
+                            cur.hasAnswer = !!(v && v.length === cur.options.length && v.every(x => x !== null));
+                        } else {
+                            cur.tfVerdicts = new Array(cur.options.length).fill(null);
+                            cur.hasAnswer = false;
+                        }
+                    } else {
+                        cur.hasAnswer = cur.options.some(o => o.hasStar);
+                    }
+                    blocks.push(cur);
+                }
+                cur = null;
+            };
+
+            for (let i = 0; i < lines.length; i++) {
+                const t = lines[i].trim();
+                if (!t) continue;
+                if (/^(?:[-=_*~#]{2,}\s*)?bảng\s*đáp\s*án(?:\s*[:.\-–—])?\s*$/iu.test(t)) {
+                    finalize();
+                    break;
+                }
+                if ((isPartHeaderLine(t) || ROMAN_DASH_PART_REGEX.test(t)) && !(cur && cur.options.length === 0)) {
+                    finalize();
+                    if (partHasQ) {
+                        part++;
+                        partHasQ = false;
+                        lastNumInPart = 0;
+                    }
+                    continue;
+                }
+                const qm = t.match(qStartRe);
+                const bm = !qm && (!cur || cur.options.length > 0) ? t.match(bareQRe) : null;
+                if (qm || bm) {
+                    finalize();
+                    const isTF = !!(qm && qm[1]);
+                    const rawNum = qm ? qm[2] : bm[1];
+                    const qNum = rawNum.includes('.') ? rawNum : parseInt(rawNum, 10);
+                    if (typeof qNum === 'number' && partHasQ && (qNum === 1 || qNum < lastNumInPart)) {
+                        part++;
+                        lastNumInPart = 0;
+                    }
+                    partHasQ = true;
+                    if (typeof qNum === 'number') lastNumInPart = Math.max(lastNumInPart, qNum);
+                    const occKey = `${part}:${qNum}`;
+                    const occ = (occMap.get(occKey) || 0) + 1;
+                    occMap.set(occKey, occ);
+                    cur = {
+                        index: blocks.length,
+                        part,
+                        qNum,
+                        occ,
+                        type: isTF ? 'true_false' : 'multiple_choice',
+                        title: (qm ? qm[3] : bm[2]).trim(),
+                        options: [],
+                        answerLineIdx: -1,
+                        tfVerdicts: null,
+                        hasAnswer: false,
+                    };
+                    continue;
+                }
+                if (!cur) continue;
+                const om = t.match(optRe);
+                if (om && !/^(?:đáp\s*án|lời\s*giải|chọn|answer|key)/i.test(t)) {
+                    const hasStar = /^\*(?!\*)/.test(t) || /(?:\s\*|\(\*\))\s*$/.test(t);
+                    cur.options.push({
+                        lineIdx: i,
+                        letter: om[3].toUpperCase(),
+                        hasStar,
+                        text: om[4].replace(/(?:\s\*|\(\*\))\s*$/, '').trim(),
+                    });
+                    continue;
+                }
+                if (cur.type === 'true_false' && cur.options.length >= 2 && /^(?:đáp\s*án|answer|key)\s*[:.\-–—]/i.test(t)) {
+                    cur.answerLineIdx = i;
+                }
+            }
+            finalize();
+            return { lines, blocks };
+        }
+
+        function parseAnswerKeyInput(rawAnswerText) {
+            const cleaned = cleanInputText(String(rawAnswerText || '')).trim();
+            if (!cleaned) return { segments: [], sequentialLetters: [] };
+            const rawLines = cleaned.split('\n').map(l => l.trim()).filter(Boolean);
+            const segmentsRaw = [[]];
+            let maxNum = 0;
+            const pushSeg = () => { if (segmentsRaw[segmentsRaw.length - 1].length > 0) segmentsRaw.push([]); maxNum = 0; };
+            for (const raw of rawLines) {
+                let line = raw;
+                if (/^(?:[-=_*~#]{2,}\s*)?(?:bảng\s*)?(?:đáp\s*án|answer\s*key)(?:\s*(?:trắc\s*nghiệm|chi\s*tiết|tham\s*khảo))?\s*[:.\-–—]?\s*$/iu.test(line)) continue;
+                const head = line.match(/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:phần|part|section)\s+(?:[ivxlcdm]+|\d+|[a-d])(?![\p{L}\d])\s*[:.\-–—)]?\s*/iu);
+                if (head) {
+                    pushSeg();
+                    line = line.slice(head[0].length).trim();
+                    if (!/\d+\s*(?:\(\d+\))?\s*[.:\-–—)]?\s*\(?[A-Fa-f]\)?(?![\p{L}\d])|\d+\s*[.:\-–—)]\s*[ĐSđs]{2,}|^[\d\s|,;]+$/u.test(line)) continue;
+                } else if ((/^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:[IVX]{1,4}\s*)?[-–—]\s*\p{L}[^\n]{0,80}$/u.test(line) || /^(?:#{1,6}\s*)?(?:\*{1,3}\s*)?(?:đề\s*cương|chương|ngân\s*hàng\s*câu\s*hỏi|môn(?:\s*học)?\s*[:.\-–—])/iu.test(line)) && !/\d+\s*(?:\(\d+\))?\s*[.:\-–—)]\s*\(?[A-Fa-f]\)?(?![\p{L}\d])/u.test(line)) {
+                    pushSeg();
+                    continue;
+                }
+                const lineNoOcc = line.replace(/(\d+(?:\.\d+)?)\s*\(\d+\)/g, '$1');
+                const nums = [...lineNoOcc.matchAll(/(?:^|[^\p{L}\d.,])(\d{1,3})(?![\d.,]\d)/gu)].map(m => parseInt(m[1], 10));
+                if (nums.length > 0 && (nums[0] === 1 || nums[0] < maxNum)) pushSeg();
+                if (nums.length > 0) maxNum = Math.max(maxNum, ...nums);
+                segmentsRaw[segmentsRaw.length - 1].push(line);
+            }
+
+            const parseSeg = segLines => {
+                const mc = new Map();
+                const tf = new Map();
+                let segText = segLines.join('\n');
+                segText = segText.replace(/(?:(?:câu|question)\s*)?(\d+)\s*(?:-|–|—|→|đến|to)\s*(?:câu\s*)?(\d+)\s*[:.)]\s*((?:[A-Fa-f](?![\p{L}\d])[\s,;.]*)+|[A-Fa-f]{2,}(?![\p{L}\d]))/giu, (all, a, b, letters) => {
+                    const from = parseInt(a, 10);
+                    const to = parseInt(b, 10);
+                    const picked = letters.match(/[A-Fa-f]/g) || [];
+                    if (to > from && picked.length === to - from + 1) return picked.map((l, k) => `${from + k}.${l.toUpperCase()}`).join(' ') + ' ';
+                    return ' ';
+                });
+                segText = segText.replace(/(?:(?:câu|bài|question|q|exercise|problem)[^\S\r\n]*)?(\d+(?:\.\d+)?)[^\S\r\n]*\((\d+)\)[^\S\r\n]*[:.\)\-–—\/|\]]?[^\S\r\n]*\(?([a-fA-F])\)?(?:[^\S\r\n]*(?:,|\+|&|\/|và|and)[^\S\r\n]*\(?[a-fA-F]\)?(?![\p{L}\d]))*(?!\)?(?:\p{L}|\d))/giu, (full, rawKey, occStr, firstLetter) => {
+                    const baseKey = rawKey.includes('.') ? rawKey : parseInt(rawKey, 10);
+                    const occ = parseInt(occStr, 10);
+                    if (occ >= 1) {
+                        const tail = full.slice(full.indexOf(')') + 1).replace(/^[^\S\r\n]*[:.\)\-–—\/|\]]?[^\S\r\n]*/, '');
+                        const letters = tail.replace(/và|and/gi, ' ').replace(/[^a-fA-F]/g, '').toUpperCase() || firstLetter.toUpperCase();
+                        const occKey = `${baseKey}#${occ}`;
+                        if (!mc.has(occKey)) mc.set(occKey, letters);
+                    }
+                    return ' ';
+                });
+                for (const tLine of segLines) {
+                    const many = [...tLine.matchAll(/(?:^|[\s,;|])(?:câu\s*)?(\d+)\s*[:.)\-–—]\s*([ĐSđs]{2,6})(?![\p{L}\d])/giu)];
+                    if (many.length >= 2) {
+                        for (const e of many) {
+                            const arr = parseStandaloneTFKey(e[2], e[2].length);
+                            if (arr) {
+                                tf.set(parseInt(e[1], 10), arr);
+                                tf.set(e[1].replace(/^0+(?=\d)/, ''), arr);
+                            }
+                        }
+                        continue;
+                    }
+                    const tfm = tLine.match(/^(?:câu|bài|question|q)?\s*(\d+(?:\.\d+)?)(?:\s*[:.)\-–—]\s*|\s+)(.+)$/i);
+                    if (tfm) {
+                        const rawKey = tfm[1];
+                        const qKey = rawKey.includes('.') ? rawKey : parseInt(rawKey, 10);
+                        const body = tfm[2].trim();
+                        if (/^[ĐSđs]{2,6}$/i.test(body) || /(?:đúng|sai|true|false|[a-f]\s*[).:\-–—]\s*[đs])/iu.test(body) || /^(?:[đs](?:[\s,;.|\/\-–—]+[đs])+)$/iu.test(body)) {
+                            const maxLen = /^[ĐSđs]{2,6}$/i.test(body) ? body.length : 6;
+                            const arr = parseStandaloneTFKey(body, maxLen);
+                            if (arr) {
+                                const cleanArr = arr.reduce((acc, v, idx) => (v !== null ? idx : acc), -1);
+                                const finalArr = cleanArr >= 1 ? arr.slice(0, cleanArr + 1) : null;
+                                if (finalArr && finalArr.every(x => x !== null)) {
+                                    tf.set(qKey, finalArr);
+                                    tf.set(String(qKey), finalArr);
+                                }
+                            }
+                        }
+                    }
+                }
+                const mcRe = /(?:(?:câu|bài|question|q|exercise|problem)[^\S\r\n]*)?(\d+(?:\.\d+)?)[^\S\r\n]*(?:[:.\)\-–—\/|\]]|[^\S\r\n]+)[^\S\r\n]*\(?([a-fA-F])\)?(?!\)?(?:\p{L}|\d|\s*[-–—.:\/=]?\s*(?:đúng|sai|true|false|[đs](?![\p{L}\d]))))/giu;
+                const compactRe = /(?:^|[\s,;|\-–—])(\d+(?:\.\d+)?)\.?([a-fA-F])\.?(?=[\s,;|\-–—]|$)(?!\p{L})(?!\s*[-–—.:\/=)]?\s*(?:đúng|sai|true|false|[đs](?![\p{L}\d])))/giu;
+                let m;
+                while ((m = mcRe.exec(segText)) !== null) {
+                    const rawKey = m[1];
+                    const qKey = rawKey.includes('.') ? rawKey : parseInt(rawKey, 10);
+                    const more = segText.slice(mcRe.lastIndex).match(/^(?:[^\S\r\n]*(?:,|\+|&|\/|và|and)[^\S\r\n]*\(?[a-fA-F]\)?(?![\p{L}\d]))+/iu);
+                    const letters = (m[2] + (more ? more[0].replace(/và|and/gi, ' ').replace(/[^a-fA-F]/g, '') : '')).toUpperCase();
+                    if (!mc.has(qKey)) mc.set(qKey, letters);
+                    if (!mc.has(String(qKey))) mc.set(String(qKey), letters);
+                }
+                while ((m = compactRe.exec(segText)) !== null) {
+                    const rawKey = m[1];
+                    const qKey = rawKey.includes('.') ? rawKey : parseInt(rawKey, 10);
+                    if (!mc.has(qKey)) mc.set(qKey, m[2].toUpperCase());
+                    if (!mc.has(String(qKey))) mc.set(String(qKey), m[2].toUpperCase());
+                }
+                for (let i = 0; i < segLines.length - 1; i++) {
+                    const nums = segLines[i].match(/\b\d+(?:\.\d+)?\b/g);
+                    const ans = [...segLines[i + 1].matchAll(/(?:^|[^\p{L}\d])([a-fA-F])(?![\p{L}\d])/gu)].map(x => x[1]);
+                    if (nums && ans && nums.length >= 2 && nums.length === ans.length && !/[a-fA-F]/i.test(segLines[i].replace(/(?:câu|bài|question|q|exercise|problem)/gi, ''))) {
+                        nums.forEach((n, idx) => {
+                            const qKey = n.includes('.') ? n : parseInt(n, 10);
+                            if (!mc.has(qKey)) mc.set(qKey, ans[idx].toUpperCase());
+                            if (!mc.has(String(qKey))) mc.set(String(qKey), ans[idx].toUpperCase());
+                        });
+                    }
+                }
+                return { mc, tf };
+            };
+
+            const segments = segmentsRaw.filter(s => s.length > 0).map(parseSeg);
+            const hasAny = segments.some(s => s.mc.size > 0 || s.tf.size > 0);
+            if (!hasAny) {
+                const stripped = cleaned.replace(/^(?:đáp\s*án(?:\s*đúng)?|bảng\s*đáp\s*án)\s*[:.\-–—]?\s*/iu, '').trim();
+                if (/^[A-Fa-f](?:[\s,;|\/\-–—]+[A-Fa-f])+$/.test(stripped) || /^[A-Fa-f]{2,}$/.test(stripped)) {
+                    const letters = stripped.toUpperCase().match(/[A-F]/g) || [];
+                    if (letters.length >= 2) return { segments: [], sequentialLetters: letters };
+                }
+            }
+            return { segments, sequentialLetters: [] };
+        }
+
+        function rewriteOptionStar(rawLine, shouldStar) {
+            const clean = String(rawLine || '')
+                .replace(/^\s*\*+\s*/, '')
+                .replace(/(?:\s+\*+|\s*\(\*\))\s*$/, '');
+            return shouldStar ? `*${clean}` : clean;
+        }
+
+        function rebuildLinesWithEdits(lines, lineEdits, insertAfter) {
+            const out = [];
+            for (let i = 0; i < lines.length; i++) {
+                if (lineEdits.has(i)) {
+                    const rep = lineEdits.get(i);
+                    if (rep !== null) out.push(rep);
+                } else {
+                    out.push(lines[i]);
+                }
+                if (insertAfter.has(i)) {
+                    out.push(insertAfter.get(i));
+                }
+            }
+            return out.join('\n');
+        }
+
+        function applyAnswerKeyToConvertedText(convertedText, rawAnswerText, options = {}) {
+            const overwrite = !!options.overwrite;
+            const { lines, blocks } = parseConvertedQuestionBlocks(convertedText);
+            const parsedKey = parseAnswerKeyInput(rawAnswerText);
+            const lineEdits = new Map();
+            const insertAfter = new Map();
+            let appliedCount = 0;
+            const invalidLetters = [];
+            const ambiguousNums = [];
+
+            if (parsedKey.sequentialLetters.length > 0) {
+                const targets = blocks.filter(b => b.type !== 'true_false' && (overwrite || !b.hasAnswer));
+                const count = Math.min(targets.length, parsedKey.sequentialLetters.length);
+                for (let i = 0; i < count; i++) {
+                    const b = targets[i];
+                    const letter = parsedKey.sequentialLetters[i];
+                    if (!b.options.some(o => o.letter === letter)) {
+                        invalidLetters.push(`Câu ${b.qNum}: ${letter}`);
+                        continue;
+                    }
+                    b.options.forEach(o => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], o.letter === letter)));
+                    appliedCount++;
+                }
+                const nextText = rebuildLinesWithEdits(lines, lineEdits, insertAfter);
+                const after = parseConvertedQuestionBlocks(nextText);
+                return {
+                    text: nextText,
+                    appliedCount,
+                    totalQuestions: after.blocks.length,
+                    remainingUnanswered: after.blocks.filter(b => !b.hasAnswer),
+                    invalidLetters,
+                    ambiguousNums,
+                    mode: 'sequential',
+                };
+            }
+
+            const kindOf = b => (b.type === 'true_false' ? 'tf' : 'mc');
+            const plan = {};
+            for (const kind of ['mc', 'tf']) {
+                const rawTableParts = parsedKey.segments.map(s => s[kind]).filter(m => m.size > 0);
+                const kindBlocks = blocks.filter(b => kindOf(b) === kind);
+                const quizParts = [...new Set(kindBlocks.map(b => b.part))].sort((a, b) => a - b);
+                const tableParts = collapseContiguousAnswerSegments(rawTableParts, quizParts.length);
+                if (tableParts.length === 0 || quizParts.length === 0) {
+                    plan[kind] = null;
+                } else if (tableParts.length === quizParts.length) {
+                    plan[kind] = { byPart: new Map(quizParts.map((partId, k) => [partId, tableParts[k]])) };
+                } else if (quizParts.length === 1) {
+                    const merged = new Map();
+                    const conflict = new Set();
+                    for (const m of tableParts) {
+                        for (const [k, v] of m) {
+                            if (!merged.has(k)) merged.set(k, v);
+                            else if (String(merged.get(k)) !== String(v)) conflict.add(k);
+                        }
+                    }
+                    conflict.forEach(k => merged.delete(k));
+                    plan[kind] = { whole: merged };
+                } else if (tableParts.length === 1 && quizParts.length > 1) {
+                    const targetPart = overwrite
+                        ? quizParts[0]
+                        : (quizParts.find(pid => kindBlocks.some(b => b.part === pid && !b.hasAnswer)) ?? quizParts[0]);
+                    plan[kind] = { byPart: new Map([[targetPart, tableParts[0]]]) };
+                } else if (new Set(kindBlocks.map(b => String(b.qNum))).size === kindBlocks.length) {
+                    const merged = new Map();
+                    for (const m of tableParts) {
+                        for (const [k, v] of m) if (!merged.has(k)) merged.set(k, v);
+                    }
+                    plan[kind] = { whole: merged };
+                } else {
+                    plan[kind] = null;
+                }
+            }
+
+            const partNumCount = new Map();
+            blocks.forEach(b => {
+                const k = `${b.part}:${kindOf(b)}:${b.qNum}`;
+                partNumCount.set(k, (partNumCount.get(k) || 0) + 1);
+            });
+
+            blocks.forEach(b => {
+                const kind = kindOf(b);
+                const p = plan[kind];
+                if (!p) return;
+                const map = p.byPart ? p.byPart.get(b.part) : p.whole;
+                if (!map) return;
+                if (b.hasAnswer && !overwrite) return;
+
+                const dupCount = partNumCount.get(`${b.part}:${kind}:${b.qNum}`) || 1;
+                const byOcc = map.get(`${b.qNum}#${b.occ}`);
+                let ans = byOcc;
+                if (ans === undefined) {
+                    if (dupCount > 1) {
+                        if (map.has(b.qNum) || map.has(String(b.qNum))) {
+                            const label = `Câu ${b.qNum}`;
+                            if (!ambiguousNums.includes(label)) ambiguousNums.push(label);
+                        }
+                        return;
+                    }
+                    ans = map.get(b.qNum) ?? map.get(String(b.qNum));
+                }
+                if (ans === undefined) return;
+
+                if (kind === 'mc') {
+                    const wanted = [...new Set(String(ans).toUpperCase().split('').filter(ch => /[A-F]/.test(ch)))];
+                    const valid = wanted.filter(ch => b.options.some(o => o.letter === ch));
+                    const bad = wanted.filter(ch => !b.options.some(o => o.letter === ch));
+                    if (bad.length > 0) invalidLetters.push(`Câu ${b.qNum}: ${bad.join(',')}`);
+                    if (valid.length === 0) return;
+                    const validSet = new Set(valid);
+                    b.options.forEach(o => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], validSet.has(o.letter))));
+                    appliedCount++;
+                } else {
+                    if (!Array.isArray(ans) || ans.length !== b.options.length || ans.some(v => v === null)) return;
+                    if (ans.some(Boolean)) {
+                        b.options.forEach((o, oi) => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], !!ans[oi])));
+                        if (b.answerLineIdx >= 0) lineEdits.set(b.answerLineIdx, null);
+                    } else {
+                        b.options.forEach(o => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], false)));
+                        const ansLine = `Đáp án: ${'S'.repeat(b.options.length)}`;
+                        if (b.answerLineIdx >= 0) lineEdits.set(b.answerLineIdx, ansLine);
+                        else insertAfter.set(b.options[b.options.length - 1].lineIdx, ansLine);
+                    }
+                    appliedCount++;
+                }
+            });
+
+            const nextText = rebuildLinesWithEdits(lines, lineEdits, insertAfter);
+            const after = parseConvertedQuestionBlocks(nextText);
+            return {
+                text: nextText,
+                appliedCount,
+                totalQuestions: after.blocks.length,
+                remainingUnanswered: after.blocks.filter(b => !b.hasAnswer),
+                invalidLetters,
+                ambiguousNums,
+                mode: 'numbered',
+            };
+        }
+
+        function toggleManualAnswerInConvertedText(convertedText, blockIndex, letter, tfValue = null) {
+            const { lines, blocks } = parseConvertedQuestionBlocks(convertedText);
+            const b = blocks[blockIndex];
+            if (!b) return convertedText;
+            const targetLetter = String(letter || '').toUpperCase();
+            const optIdx = b.options.findIndex(o => o.letter === targetLetter);
+            if (optIdx < 0) return convertedText;
+            const lineEdits = new Map();
+            const insertAfter = new Map();
+
+            if (b.type !== 'true_false') {
+                const activeCount = b.options.filter(o => o.hasStar).length;
+                const clearingSelf = b.options[optIdx].hasStar && activeCount === 1;
+                b.options.forEach((o, i) => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], !clearingSelf && i === optIdx)));
+            } else {
+                const verdicts = Array.isArray(b.tfVerdicts) && b.tfVerdicts.length === b.options.length
+                    ? [...b.tfVerdicts]
+                    : new Array(b.options.length).fill(null);
+                verdicts[optIdx] = !!tfValue;
+                const anyTrue = verdicts.some(v => v === true);
+                const allFalse = verdicts.every(v => v === false);
+                if (anyTrue) {
+                    b.options.forEach((o, i) => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], verdicts[i] === true)));
+                    if (b.answerLineIdx >= 0) lineEdits.set(b.answerLineIdx, null);
+                } else if (allFalse) {
+                    b.options.forEach(o => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], false)));
+                    const ansLine = `Đáp án: ${'S'.repeat(b.options.length)}`;
+                    if (b.answerLineIdx >= 0) lineEdits.set(b.answerLineIdx, ansLine);
+                    else insertAfter.set(b.options[b.options.length - 1].lineIdx, ansLine);
+                } else {
+                    b.options.forEach(o => lineEdits.set(o.lineIdx, rewriteOptionStar(lines[o.lineIdx], false)));
+                    const partial = verdicts
+                        .map((v, i) => (v === false ? `${b.options[i].letter.toLowerCase()}) S` : null))
+                        .filter(Boolean)
+                        .join(', ');
+                    const ansLine = partial ? `Đáp án: ${partial}` : null;
+                    if (b.answerLineIdx >= 0) lineEdits.set(b.answerLineIdx, ansLine);
+                    else if (ansLine) insertAfter.set(b.options[b.options.length - 1].lineIdx, ansLine);
+                }
+            }
+            return rebuildLinesWithEdits(lines, lineEdits, insertAfter);
+        }
+
+        function resetAnswerKeyPanel() {
+            answerKeyPanelUserOpen = null;
+            answerKeyTab = 'paste';
+            manualAnswerOnlyMissing = true;
+            if (UI.answerKeyPanel) UI.answerKeyPanel.style.display = 'none';
+            if (UI.openAnswerKeyBtn) UI.openAnswerKeyBtn.style.display = 'none';
+            if (UI.answerKeyInput) UI.answerKeyInput.value = '';
+            if (UI.answerKeyStatus) UI.answerKeyStatus.textContent = '';
+            if (UI.answerKeyOverwrite) UI.answerKeyOverwrite.checked = false;
+            if (UI.answerKeyFileInput) UI.answerKeyFileInput.value = '';
+            if (UI.akManualList) {
+                UI.akManualList.innerHTML = '';
+                if (Array.isArray(UI.akManualList.children)) UI.akManualList.children.length = 0;
+            }
+        }
+
+        function toggleAnswerKeyPanel(open) {
+            answerKeyPanelUserOpen = !!open;
+            refreshAnswerKeyPanel(false);
+        }
+
+        function setAnswerKeyTab(tab) {
+            answerKeyTab = tab === 'manual' ? 'manual' : 'paste';
+            if (UI.akTabPasteBtn && UI.akTabPasteBtn.classList) {
+                if (answerKeyTab === 'paste') UI.akTabPasteBtn.classList.add('active');
+                else UI.akTabPasteBtn.classList.remove('active');
+            }
+            if (UI.akTabManualBtn && UI.akTabManualBtn.classList) {
+                if (answerKeyTab === 'manual') UI.akTabManualBtn.classList.add('active');
+                else UI.akTabManualBtn.classList.remove('active');
+            }
+            if (UI.akPastePane) UI.akPastePane.style.display = answerKeyTab === 'paste' ? '' : 'none';
+            if (UI.akManualPane) UI.akManualPane.style.display = answerKeyTab === 'manual' ? '' : 'none';
+            if (answerKeyTab === 'manual') renderManualAnswerGrid();
+        }
+
+        function setManualAnswerFilter(onlyMissing) {
+            manualAnswerOnlyMissing = !!onlyMissing;
+            if (UI.akFilterMissingBtn && UI.akFilterMissingBtn.classList) {
+                if (manualAnswerOnlyMissing) UI.akFilterMissingBtn.classList.add('active');
+                else UI.akFilterMissingBtn.classList.remove('active');
+            }
+            if (UI.akFilterAllBtn && UI.akFilterAllBtn.classList) {
+                if (!manualAnswerOnlyMissing) UI.akFilterAllBtn.classList.add('active');
+                else UI.akFilterAllBtn.classList.remove('active');
+            }
+            renderManualAnswerGrid();
+        }
+
+        function renderManualAnswerGrid() {
+            const list = UI.akManualList;
+            if (!list) return;
+            list.innerHTML = '';
+            if (Array.isArray(list.children)) list.children.length = 0;
+            const { blocks } = parseConvertedQuestionBlocks(UI.convertedText.value || '');
+            const missingCount = blocks.filter(b => !b.hasAnswer).length;
+            if (UI.akFilterMissingBtn) UI.akFilterMissingBtn.textContent = `Chỉ hiện câu thiếu (${missingCount})`;
+            if (UI.akFilterAllBtn) UI.akFilterAllBtn.textContent = `Tất cả câu (${blocks.length})`;
+            const hasMultiPart = new Set(blocks.map(b => b.part)).size > 1;
+            const partNumCounts = new Map();
+            blocks.forEach(b => {
+                const k = `${b.part}:${b.qNum}`;
+                partNumCounts.set(k, (partNumCounts.get(k) || 0) + 1);
+            });
+            const shown = manualAnswerOnlyMissing ? blocks.filter(b => !b.hasAnswer) : blocks;
+            if (shown.length === 0) {
+                const empty = document.createElement('div');
+                empty.style.padding = '12px';
+                empty.style.textAlign = 'center';
+                empty.textContent = blocks.length > 0 ? '✅ Tất cả các câu đã có đáp án!' : 'Chưa có câu hỏi nào trong ô kết quả.';
+                list.appendChild(empty);
+                return;
+            }
+            shown.forEach(b => {
+                const row = document.createElement('div');
+                row.className = 'ak-manual-row';
+                const info = document.createElement('div');
+                info.className = 'ak-manual-qinfo';
+                const dupTag = (partNumCounts.get(`${b.part}:${b.qNum}`) || 1) > 1 ? ` (${b.occ})` : '';
+                const prefix = hasMultiPart ? `P${b.part + 1} · Câu ${b.qNum}${dupTag}: ` : `Câu ${b.qNum}${dupTag}: `;
+                const snippet = b.title.length > 55 ? b.title.slice(0, 55) + '…' : b.title;
+                info.textContent = prefix + snippet;
+                row.appendChild(info);
+
+                const btns = document.createElement('div');
+                btns.className = 'ak-manual-btns';
+                if (b.type === 'true_false') {
+                    b.options.forEach((o, oi) => {
+                        const wrap = document.createElement('span');
+                        wrap.className = 'ak-tf-item';
+                        const lbl = document.createElement('span');
+                        lbl.textContent = `${o.letter.toLowerCase()})`;
+                        wrap.appendChild(lbl);
+                        const v = b.tfVerdicts ? b.tfVerdicts[oi] : null;
+                        const btnT = document.createElement('button');
+                        btnT.type = 'button';
+                        btnT.className = `ak-pill${v === true ? ' active' : ''}`;
+                        btnT.textContent = 'Đ';
+                        btnT.onclick = () => onManualAnswerClick(b.index, o.letter, true);
+                        const btnF = document.createElement('button');
+                        btnF.type = 'button';
+                        btnF.className = `ak-pill${v === false ? ' active-false' : ''}`;
+                        btnF.textContent = 'S';
+                        btnF.onclick = () => onManualAnswerClick(b.index, o.letter, false);
+                        wrap.appendChild(btnT);
+                        wrap.appendChild(btnF);
+                        btns.appendChild(wrap);
+                    });
+                } else {
+                    b.options.forEach(o => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `ak-pill${o.hasStar ? ' active' : ''}`;
+                        btn.textContent = o.letter;
+                        btn.onclick = () => onManualAnswerClick(b.index, o.letter, null);
+                        btns.appendChild(btn);
+                    });
+                }
+                row.appendChild(btns);
+                list.appendChild(row);
+            });
+        }
+
+        function onManualAnswerClick(blockIndex, letter, tfVal) {
+            const updated = toggleManualAnswerInConvertedText(UI.convertedText.value || '', blockIndex, letter, tfVal);
+            UI.convertedText.value = updated;
+            convertedContent = updated;
+            refreshAnswerKeyPanel(false);
+        }
+
+        function onConvertedTextEdited() {
+            clearTimeout(convertedEditTimer);
+            convertedEditTimer = setTimeout(() => {
+                convertedContent = UI.convertedText.value;
+                refreshAnswerKeyPanel(false);
+            }, 250);
+        }
+
+        function refreshAnswerKeyPanel(autoDecide = false) {
+            const { blocks } = parseConvertedQuestionBlocks(UI.convertedText.value || '');
+            const missingCount = blocks.filter(b => !b.hasAnswer).length;
+            if (UI.answerKeyTitle) {
+                UI.answerKeyTitle.textContent = missingCount > 0
+                    ? `🔑 Nhập đáp án cho đề (còn thiếu ${missingCount}/${blocks.length} câu)`
+                    : `🔑 Đáp án đã đủ (${blocks.length}/${blocks.length} câu)`;
+            }
+            if (autoDecide) {
+                answerKeyPanelUserOpen = missingCount > 0;
+            }
+            const shouldShowPanel = blocks.length > 0 && (answerKeyPanelUserOpen === true || (answerKeyPanelUserOpen === null && missingCount > 0));
+            if (UI.answerKeyPanel) UI.answerKeyPanel.style.display = shouldShowPanel ? 'block' : 'none';
+            if (UI.openAnswerKeyBtn) UI.openAnswerKeyBtn.style.display = blocks.length > 0 && !shouldShowPanel ? '' : 'none';
+            if (shouldShowPanel && answerKeyTab === 'manual') renderManualAnswerGrid();
+            if (UI.akFilterMissingBtn) UI.akFilterMissingBtn.textContent = `Chỉ hiện câu thiếu (${missingCount})`;
+            if (UI.akFilterAllBtn) UI.akFilterAllBtn.textContent = `Tất cả câu (${blocks.length})`;
+        }
+
+        function applyAnswerKeyFromPanel() {
+            const rawKey = (UI.answerKeyInput?.value || '').trim();
+            if (!rawKey) {
+                showToast('Hãy dán bảng đáp án hoặc tải file đáp án trước!', 3000);
+                return;
+            }
+            const overwrite = !!UI.answerKeyOverwrite?.checked;
+            const res = applyAnswerKeyToConvertedText(UI.convertedText.value || '', rawKey, { overwrite });
+            if (res.appliedCount > 0) {
+                UI.convertedText.value = res.text;
+                convertedContent = res.text;
+            }
+            const msgs = [];
+            if (res.appliedCount > 0) {
+                msgs.push(`✅ Đã gắn đáp án cho <b>${res.appliedCount}/${res.totalQuestions}</b> câu${res.mode === 'sequential' ? ' (theo thứ tự tuần tự)' : ''}.`);
+            } else {
+                msgs.push('⚠️ Không ghép thêm được câu nào từ bảng đáp án này. Kiểm tra lại định dạng số câu hoặc tích "Ghi đè câu đã có đáp án".');
+            }
+            if (res.remainingUnanswered.length > 0) {
+                const preview = res.remainingUnanswered.slice(0, 12).map(b => `Câu ${b.qNum}`).join(', ')
+                    + (res.remainingUnanswered.length > 12 ? ` và ${res.remainingUnanswered.length - 12} câu khác` : '');
+                msgs.push(`ℹ️ Còn thiếu <b>${res.remainingUnanswered.length}</b> câu (${escapeHTML(preview)}) — có thể bấm tab <b>👆 Bấm chọn nhanh theo câu</b> để điền nốt.`);
+            } else if (res.totalQuestions > 0) {
+                msgs.push('🎉 Đề đã đủ 100% đáp án — bấm <b>🚀 Làm bài ngay</b> để bắt đầu!');
+            }
+            if (res.ambiguousNums.length > 0) {
+                msgs.push(`⚠️ Bỏ qua câu trùng số chưa phân biệt (1)/(2): ${escapeHTML(res.ambiguousNums.join(', '))}.`);
+            }
+            if (res.invalidLetters.length > 0) {
+                msgs.push(`⚠️ Chữ cái không có trong phương án: ${escapeHTML(res.invalidLetters.slice(0, 8).join('; '))}.`);
+            }
+            if (UI.answerKeyStatus) UI.answerKeyStatus.innerHTML = msgs.join('<br>');
+            refreshAnswerKeyPanel(false);
+            showToast(res.appliedCount > 0 ? `Đã gắn đáp án cho ${res.appliedCount} câu!` : 'Không ghép thêm được đáp án nào.', 3500);
+        }
+
+        async function imageFileToBase64ForOcr(file) {
+            if (typeof window !== 'undefined' && typeof window._imageFileToBase64ForOcr === 'function') {
+                return window._imageFileToBase64ForOcr(file);
+            }
+            const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = () => reject(new Error('Không đọc được file ảnh.'));
+                reader.readAsDataURL(file);
+            });
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = () => reject(new Error('Ảnh không hợp lệ.'));
+                el.src = dataUrl;
+            });
+            const maxDim = 1600;
+            const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || 1) * ratio));
+            canvas.height = Math.max(1, Math.round((img.height || 1) * ratio));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            for (const q of [0.82, 0.65, 0.48]) {
+                const out = canvas.toDataURL('image/jpeg', q);
+                const b64 = out.slice(out.indexOf(',') + 1);
+                if (Math.floor(b64.length * 3 / 4) <= 580_000 || q === 0.48) return b64;
+            }
+        }
+
+        async function importAnswerKeyFile(file) {
+            if (!file) return;
+            const maxSize = 15 * 1024 * 1024;
+            if (file.size > maxSize) {
+                showToast('File đáp án quá lớn! Vui lòng chọn file nhỏ hơn 15MB.', 4000);
+                return;
+            }
+            const ext = String(file.name || '').split('.').pop().toLowerCase();
+            const isImage = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) || String(file.type || '').startsWith('image/');
+            const myJobId = convertJobId;
+            const isCancelled = () => myJobId !== convertJobId;
+
+            try {
+                if (isImage) {
+                    const confirmed = await new Promise(resolve => {
+                        showModal({
+                            icon: '✨',
+                            title: 'Đọc ảnh bảng đáp án bằng AI',
+                            desc: 'Web sẽ gửi ảnh bảng đáp án cho AI đọc chữ. Bạn nên kiểm tra lại nội dung trước khi bấm <b>Áp dụng đáp án</b>.<br><br>Tiếp tục?',
+                            cancelText: 'Hủy bỏ',
+                            confirmText: 'Tiếp tục',
+                            onConfirm: () => resolve(true),
+                            onCancel: () => resolve(false),
+                        });
+                    });
+                    if (!confirmed || isCancelled()) return;
+                    if (UI.answerKeyStatus) UI.answerKeyStatus.innerHTML = '<span class="loading-text"><span class="spinner"></span> Đang đọc ảnh đáp án bằng AI...</span>';
+                    const b64 = await imageFileToBase64ForOcr(file);
+                    if (isCancelled()) return;
+                    const ocrRes = await callRescueEndpoint({ mode: 'ocr', imageBase64: b64 }, isCancelled);
+                    if (isCancelled()) return;
+                    const lines = Array.isArray(ocrRes.dong) ? ocrRes.dong : [];
+                    if (UI.answerKeyInput) UI.answerKeyInput.value = lines.join('\n');
+                    if (UI.answerKeyStatus) UI.answerKeyStatus.innerHTML = '✅ Đã đọc ảnh bảng đáp án bằng AI. Hãy kiểm tra nhanh rồi bấm <b>✅ Áp dụng đáp án vào đề</b>.';
+                    showToast('Đã đọc xong ảnh đáp án!', 3500);
+                    return;
+                }
+
+                if (UI.answerKeyStatus) UI.answerKeyStatus.innerHTML = '<span class="loading-text"><span class="spinner"></span> Đang đọc file đáp án...</span>';
+                const savedPdfScan = lastPdfPageScan;
+                let extracted = '';
+                let keyPdfPages = null;
+                try {
+                    extracted = await extractTextFromFile(file);
+                    keyPdfPages = ext === 'pdf' && Array.isArray(lastPdfPageScan) ? lastPdfPageScan : null;
+                } finally {
+                    lastPdfPageScan = savedPdfScan;
+                }
+                if (isCancelled()) return;
+
+                const cleanExtracted = stripFormattingTags(extracted || '').replace(IMAGE_TOKEN_REGEX, '').trim();
+                const ocrPages = keyPdfPages ? keyPdfPages.filter(p => p.status === 'scan' || p.status === 'garbled').map(p => p.pageNum) : [];
+                if (ext === 'pdf' && (ocrPages.length > 0 || !cleanExtracted)) {
+                    const targetPages = (ocrPages.length > 0 ? ocrPages : (keyPdfPages || []).map(p => p.pageNum)).slice(0, MAX_OCR_PAGES);
+                    if (targetPages.length === 0) throw new Error('Không đọc được nội dung từ file PDF đáp án.');
+                    const confirmed = await new Promise(resolve => {
+                        showModal({
+                            icon: '✨',
+                            title: 'Đọc PDF đáp án dạng ảnh bằng AI',
+                            desc: `File PDF đáp án có <b>${targetPages.length}</b> trang ảnh scan/lỗi font. Dùng AI đọc chữ để điền vào ô đáp án?<br><br>Bạn vẫn có thể kiểm tra trước khi bấm Áp dụng.`,
+                            cancelText: 'Hủy bỏ',
+                            confirmText: 'Tiếp tục',
+                            onConfirm: () => resolve(true),
+                            onCancel: () => resolve(false),
+                        });
+                    });
+                    if (!confirmed || isCancelled()) {
+                        if (UI.answerKeyStatus) UI.answerKeyStatus.textContent = '';
+                        return;
+                    }
+                    let sharedPdf = null;
+                    const ocrLines = [];
+                    try {
+                        if (typeof window._renderPdfPageForOcr !== 'function' && typeof file.arrayBuffer === 'function' && typeof pdfjsLib !== 'undefined') {
+                            const buf = await file.arrayBuffer();
+                            if (isCancelled()) return;
+                            sharedPdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+                        }
+                        for (let i = 0; i < targetPages.length; i++) {
+                            if (isCancelled()) return;
+                            if (UI.answerKeyStatus) UI.answerKeyStatus.innerHTML = `<span class="loading-text"><span class="spinner"></span> Đang đọc ảnh đáp án trang ${i + 1}/${targetPages.length}...</span>`;
+                            const imgB64 = await renderPdfPageToJpegBase64(file, targetPages[i], sharedPdf);
+                            if (isCancelled()) return;
+                            const ocrRes = await callRescueEndpoint({ mode: 'ocr', imageBase64: imgB64 }, isCancelled);
+                            if (isCancelled()) return;
+                            if (Array.isArray(ocrRes.dong)) ocrLines.push(...ocrRes.dong);
+                            if (i < targetPages.length - 1) await sleep(800);
+                        }
+                    } finally {
+                        if (sharedPdf) {
+                            if (typeof sharedPdf.cleanup === 'function') sharedPdf.cleanup();
+                            if (typeof sharedPdf.destroy === 'function') sharedPdf.destroy().catch(() => {});
+                        }
+                    }
+                    const merged = cleanExtracted ? `${cleanExtracted}\n${ocrLines.join('\n')}` : ocrLines.join('\n');
+                    if (UI.answerKeyInput) UI.answerKeyInput.value = merged.trim();
+                    if (UI.answerKeyStatus) UI.answerKeyStatus.innerHTML = '✅ Đã đọc PDF đáp án bằng AI. Hãy kiểm tra nhanh rồi bấm <b>✅ Áp dụng đáp án vào đề</b>.';
+                    showToast('Đã đọc xong PDF đáp án!', 3500);
+                    return;
+                }
+
+                if (!cleanExtracted) throw new Error('File đáp án không có nội dung văn bản.');
+                if (UI.answerKeyInput) UI.answerKeyInput.value = cleanExtracted;
+                applyAnswerKeyFromPanel();
+            } catch (err) {
+                if (isCancelled()) return;
+                console.error(err);
+                if (UI.answerKeyStatus) UI.answerKeyStatus.textContent = `❌ Lỗi đọc file đáp án: ${err.message || 'Không xác định.'}`;
+                showToast('Lỗi đọc file đáp án: ' + (err.message || 'Không xác định.'), 4000);
+            }
+        }
+
+        if (UI.answerKeyFileInput) {
+            UI.answerKeyFileInput.addEventListener('change', async function(e) {
+                const file = e.target.files[0];
+                UI.answerKeyFileInput.value = '';
+                if (!file) return;
+                await importAnswerKeyFile(file);
+            });
         }
 
         function useConvertedTextImmediately() {

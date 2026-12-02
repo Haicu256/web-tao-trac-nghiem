@@ -769,3 +769,467 @@ test('showImmediateResult và đồng bộ UI sau F5 + retryQuiz ở chế độ
     assert.equal(app.document.getElementById('studyChip30').classList.contains('active'), false);
     resetStudyState();
 });
+
+// ===== Dạng đề mới (Hóa Dược Pasteur) & Nhập đáp án riêng (docs/thiet-ke/nhap-dap-an-rieng.md) =====
+test('dạng đề mới: nhận số câu dính chữ (1.Thuốc), phương án dính chữ thường (A.vách), tiêu đề La Mã và bỏ rác [<O ...]', () => {
+    const raw = [
+        'TRƯỜNG CAO ĐẲNG Y DƯỢC PASTEUR',
+        'I – Hóa dược I',
+        '1.Thuốc an thần gây ngủ có cấu trúc BARBITURAT:',
+        'A. Phenobarbital',
+        'B. Nitrazepam',
+        'C. Diazepam',
+        'D. B,C đúng',
+        '127.Tác dụng nào sau đây của OMEPRAZOL:',
+        'A. Trung hoà acid dịch vị',
+        'B. Bảo vệ niêm mạc',
+        'C. Ức chế bơm proton',
+        'D. Đối kháng H2',
+        '127.OMEPRAZOL được chỉ định trong trường hợp:',
+        'A. Diệt H.pylori',
+        'B. Loét dạ dày',
+        'C. Trào ngược',
+        'D. Tất cả đúng',
+        '186. Nhóm thuốc ức chế bơm proton H+:',
+        'A.omeprasol, ésomeprazol',
+        'B. Lansoprasol',
+        'C. Famotidin',
+        'D. Cả A và B đúng',
+        '191. Nhóm Tetracyclin:',
+        'A.Doxycyclin',
+        'B. Tetracyclin',
+        'C. Phenoxymethylpenicilin',
+        '217. Cotrimoxazol tác dụng lên:',
+        'A.vách',
+        'B.Màng',
+        'C. Ribosom',
+        'D. ADN',
+        '219.Các penicillin là?',
+        'A. Amin của 6-APA',
+        'B. Amid của 6-APA',
+        'C. Este của 6-APA',
+        'D. Imin của 6-APA',
+        '[<O C=’7’ D=’2’]',
+        '300.Độc tính Vitamin K:',
+        'A. Huyết khối',
+        'B. Không độc',
+        'C. Chảy máu',
+        'D. Gây sỏi',
+        'II – Hóa dược 2',
+        '1. Thuốc chẹn kênh Canxi:',
+        'A. Diltiazem',
+        'B. Nifedipin',
+        'C. Amlodipin',
+        'D. Verapamil',
+    ].join('\n');
+    const lines = app.fn('prepareLines')(raw);
+    const labels = app.fn('reconcileLabels')(lines, app.fn('labelLinesLocally')(lines));
+    const assembled = app.fn('assembleQuizText')(lines, labels);
+    assert.equal(assembled.questions, 9);
+    assert.equal(assembled.withoutOptions, 0);
+    assert.ok(!assembled.text.includes('[<O'));
+    assert.ok(!assembled.text.includes('II – Hóa dược 2'));
+    assert.ok(assembled.text.includes('A. omeprasol, ésomeprazol'));
+    assert.ok(assembled.text.includes('A. vách'));
+});
+
+test('parseQuizData: đọc chuẩn bảng đáp án dạng 127(1).C, 127(2).D, 191.A&B và 2 phần đánh số lại không ghi đè Câu 1', () => {
+    const raw = [
+        'I – Hóa dược I',
+        '1.Thuốc an thần:',
+        'A. Phenobarbital',
+        'B. Nitrazepam',
+        'C. Diazepam',
+        'D. Buspiron',
+        '127.Tác dụng OMEPRAZOL:',
+        'A. A1',
+        'B. B1',
+        'C. C1',
+        'D. D1',
+        '127.Chỉ định OMEPRAZOL:',
+        'A. A2',
+        'B. B2',
+        'C. C2',
+        'D. D2',
+        '191. Nhóm Tetracyclin:',
+        'A. Doxycyclin',
+        'B. Tetracyclin',
+        'C. Penicilin',
+        'II – Hóa dược 2',
+        '1. Thuốc chẹn kênh Canxi:',
+        'A. Diltiazem',
+        'B. Nifedipin',
+        'C. Amlodipin',
+        'D. Verapamil',
+        'BẢNG ĐÁP ÁN',
+        '– Hóa dược I',
+        '1.A, 127(1).C, 127(2).D, 191.A&B',
+        'II – Hóa dược II',
+        '1.D',
+    ].join('\n');
+    const { ok, questions: qs } = app.parse(raw);
+    assert.equal(ok, true);
+    assert.equal(qs.length, 5);
+    assert.deepEqual([...qs[0].options].map(o => o.isCorrect), [true, false, false, false]);
+    assert.deepEqual([...qs[1].options].map(o => o.isCorrect), [false, false, true, false]);
+    assert.deepEqual([...qs[2].options].map(o => o.isCorrect), [false, false, false, true]);
+    assert.deepEqual([...qs[3].options].map(o => o.isCorrect), [true, true, false]);
+    assert.deepEqual([...qs[4].options].map(o => o.isCorrect), [false, false, false, true]);
+});
+
+test('applyAnswerKeyToConvertedText: gắn dấu * trực tiếp cho đề 2 phần, câu trùng 127(1)/(2), nhảy cóc 209->211, nhiều đáp án 191.A&B', () => {
+    const converted = [
+        'Câu 1: Thuốc an thần?',
+        'A. Phenobarbital',
+        'B. Nitrazepam',
+        'C. Diazepam',
+        'D. Buspiron',
+        'Câu 127: Tác dụng OMEPRAZOL?',
+        'A. A1',
+        'B. B1',
+        'C. C1',
+        'D. D1',
+        'Câu 127: Chỉ định OMEPRAZOL?',
+        'A. A2',
+        'B. B2',
+        'C. C2',
+        'D. D2',
+        'Câu 191: Nhóm Tetracyclin?',
+        'A. Doxycyclin',
+        'B. Tetracyclin',
+        'C. Penicilin',
+        'Câu 209: Câu 209?',
+        'A. A',
+        'B. B',
+        'C. C',
+        'D. D',
+        'Câu 211: Câu 211?',
+        'A. A',
+        'B. B',
+        'C. C',
+        'D. D',
+        'Câu 1: Phần 2 câu 1?',
+        'A. Diltiazem',
+        'B. Nifedipin',
+        'C. Amlodipin',
+        'D. Verapamil',
+        'Câu 2: Phần 2 câu 2?',
+        'A. Quinidin',
+        'B. Digoxin',
+        'C. Nitroglycerin',
+        'D. Acetazolamid',
+    ].join('\n');
+    const answerKey = [
+        '– Hóa dược I',
+        '1.A, 127(1).C, 127(2).D, 191.A&B, 209.D, 211.B',
+        'II – Hóa dược II',
+        '1.D, 2.A',
+    ].join('\n');
+
+    const res = app.fn('applyAnswerKeyToConvertedText')(converted, answerKey);
+    assert.equal(res.appliedCount, 8);
+    assert.equal(res.remainingUnanswered.length, 0);
+    assert.equal(res.ambiguousNums.length, 0);
+    assert.equal(res.invalidLetters.length, 0);
+
+    const { ok, questions: parsed } = app.parse(res.text);
+    assert.equal(ok, true);
+    assert.equal(parsed.length, 8);
+    assert.deepEqual([...parsed[0].options].map(o => o.isCorrect), [true, false, false, false]);
+    assert.deepEqual([...parsed[1].options].map(o => o.isCorrect), [false, false, true, false]);
+    assert.deepEqual([...parsed[2].options].map(o => o.isCorrect), [false, false, false, true]);
+    assert.deepEqual([...parsed[3].options].map(o => o.isCorrect), [true, true, false]);
+    assert.deepEqual([...parsed[4].options].map(o => o.isCorrect), [false, false, false, true]);
+    assert.deepEqual([...parsed[5].options].map(o => o.isCorrect), [false, true, false, false]);
+    assert.deepEqual([...parsed[6].options].map(o => o.isCorrect), [false, false, false, true]);
+    assert.deepEqual([...parsed[7].options].map(o => o.isCorrect), [true, false, false, false]);
+});
+
+test('applyAnswerKeyToConvertedText: không đoán câu trùng số nếu thiếu (1)/(2), hỗ trợ overwrite, Đúng/Sai (gồm SSSS), dãy chữ tuần tự và áp từng phần', () => {
+    const dupExam = [
+        'Câu 127: Lần 1?',
+        'A. x',
+        'B. y',
+        'Câu 127: Lần 2?',
+        'A. x',
+        'B. y',
+    ].join('\n');
+    const ambig = app.fn('applyAnswerKeyToConvertedText')(dupExam, '127.A');
+    assert.equal(ambig.appliedCount, 0);
+    assert.equal(ambig.remainingUnanswered.length, 2);
+    assert.ok(ambig.ambiguousNums.length >= 1);
+
+    const tfAndMc = [
+        'Câu 1: Đã có đáp án?',
+        '*A. Cũ',
+        'B. Mới',
+        'câu hỏi đúng sai: Câu 2: Đúng sai 1?',
+        'A. Ý 1',
+        'B. Ý 2',
+        'C. Ý 3',
+        'D. Ý 4',
+        'câu hỏi đúng sai: Câu 3: Toàn sai?',
+        'A. Ý 1',
+        'B. Ý 2',
+        'C. Ý 3',
+        'D. Ý 4',
+    ].join('\n');
+    const keepOld = app.fn('applyAnswerKeyToConvertedText')(tfAndMc, '1.B\n2. ĐSĐS\n3. SSSS', { overwrite: false });
+    assert.equal(keepOld.appliedCount, 2);
+    assert.equal(keepOld.remainingUnanswered.length, 0);
+    const { ok: okKeep, questions: parsedKeep } = app.parse(keepOld.text);
+    assert.equal(okKeep, true);
+    assert.equal(parsedKeep[0].options[0].isCorrect, true);
+    assert.deepEqual([...parsedKeep[1].options].map(o => o.isCorrect), [true, false, true, false]);
+    assert.deepEqual([...parsedKeep[2].options].map(o => o.isCorrect), [false, false, false, false]);
+
+    const over = app.fn('applyAnswerKeyToConvertedText')(tfAndMc, '1.B', { overwrite: true });
+    assert.equal(over.appliedCount, 1);
+    assert.ok(over.text.includes('*B. Mới') && !over.text.includes('*A. Cũ'));
+
+    const seqExam = 'Câu 1: Một?\nA. a\nB. b\nCâu 2: Hai?\nA. a\nB. b';
+    const seqRes = app.fn('applyAnswerKeyToConvertedText')(seqExam, 'B A');
+    assert.equal(seqRes.appliedCount, 2);
+    assert.equal(seqRes.mode, 'sequential');
+    assert.ok(seqRes.text.includes('*B. b') && seqRes.text.includes('*A. a'));
+
+    const twoPart = 'Câu 1: P1?\nA. a\nB. b\nCâu 1: P2?\nA. a\nB. b';
+    const step1 = app.fn('applyAnswerKeyToConvertedText')(twoPart, '1.A');
+    assert.equal(step1.appliedCount, 1);
+    assert.equal(step1.remainingUnanswered.length, 1);
+    const step2 = app.fn('applyAnswerKeyToConvertedText')(step1.text, '1.B');
+    assert.equal(step2.appliedCount, 1);
+    assert.equal(step2.remainingUnanswered.length, 0);
+    const { ok: okTwo, questions: parsedTwo } = app.parse(step2.text);
+    assert.equal(okTwo, true);
+    assert.equal(parsedTwo[0].options[0].isCorrect, true);
+    assert.equal(parsedTwo[1].options[1].isCorrect, true);
+});
+
+test('toggleManualAnswerInConvertedText: bấm chọn nhanh MC và Đúng/Sai (gồm SSSS) cập nhật trực tiếp văn bản', () => {
+    const base = [
+        'Câu 1: Trắc nghiệm?',
+        'A. x',
+        'B. y',
+        'câu hỏi đúng sai: Câu 2: Đúng sai?',
+        'A. Ý a',
+        'B. Ý b',
+    ].join('\n');
+    const mcB = app.fn('toggleManualAnswerInConvertedText')(base, 0, 'B');
+    assert.ok(mcB.includes('*B. y') && !mcB.includes('*A. x'));
+    const mcA = app.fn('toggleManualAnswerInConvertedText')(mcB, 0, 'A');
+    assert.ok(mcA.includes('*A. x') && !mcA.includes('*B. y'));
+    const mcClear = app.fn('toggleManualAnswerInConvertedText')(mcA, 0, 'A');
+    assert.ok(!mcClear.includes('*A. x') && !mcClear.includes('*B. y'));
+
+    const tf1 = app.fn('toggleManualAnswerInConvertedText')(mcA, 1, 'A', false);
+    const tf2 = app.fn('toggleManualAnswerInConvertedText')(tf1, 1, 'B', false);
+    assert.ok(tf2.includes('Đáp án: SS'));
+    const { ok: okF, questions: parsedAllFalse } = app.parse(tf2);
+    assert.equal(okF, true);
+    assert.deepEqual([...parsedAllFalse[1].options].map(o => o.isCorrect), [false, false]);
+
+    const tf3 = app.fn('toggleManualAnswerInConvertedText')(tf2, 1, 'A', true);
+    assert.ok(tf3.includes('*A. Ý a') && !tf3.includes('Đáp án: SS'));
+    const { ok: okM, questions: parsedMixed } = app.parse(tf3);
+    assert.equal(okM, true);
+    assert.deepEqual([...parsedMixed[1].options].map(o => o.isCorrect), [true, false]);
+});
+
+test('importAnswerKeyFile: nạp file .txt tự áp đáp án và nạp ảnh gọi /api/rescue mode ocr', async () => {
+    app.fn('resetAnswerKeyPanel')();
+    const baseConverted = 'Câu 1: Một?\nA. Sai\nB. Đúng\nCâu 2: Hai?\nA. Đúng\nB. Sai';
+    app.run(`UI.convertedText.value = ${JSON.stringify(baseConverted)}; convertedContent = ${JSON.stringify(baseConverted)};`);
+    app.fn('refreshAnswerKeyPanel')(true);
+    assert.notEqual(app.document.getElementById('answer-key-panel').style.display, 'none');
+
+    const txtFile = {
+        name: 'dap-an.txt',
+        size: 16,
+        type: 'text/plain',
+        async text() { return '1.B, 2.A'; },
+    };
+    await app.fn('importAnswerKeyFile')(txtFile);
+    assert.ok(app.document.getElementById('convertedText').value.includes('*B. Đúng'));
+    assert.ok(app.document.getElementById('convertedText').value.includes('*A. Đúng'));
+
+    const calls = [];
+    const pngB64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]).toString('base64');
+    const ocrApp = loadApp({
+        AbortSignal,
+        fetch: async (url, init) => {
+            calls.push({ url, body: JSON.parse(init.body) });
+            return {
+                ok: true,
+                status: 200,
+                async json() { return { dong: ['1.A, 2.B'], model: 'gemini-test' }; },
+            };
+        },
+        _imageFileToBase64ForOcr: async () => pngB64,
+    });
+    ocrApp.run(`UI.convertedText.value = ${JSON.stringify(baseConverted)}; convertedContent = ${JSON.stringify(baseConverted)};`);
+    ocrApp.run('showModal = opts => opts.onConfirm && opts.onConfirm();');
+    const imgFile = { name: 'dap-an.png', size: 100, type: 'image/png' };
+    await ocrApp.fn('importAnswerKeyFile')(imgFile);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, '/api/rescue');
+    assert.equal(calls[0].body.mode, 'ocr');
+    assert.equal(ocrApp.document.getElementById('answerKeyInput').value, '1.A, 2.B');
+});
+
+test('dạng đề Hóa Hữu Cơ: tách phương án dính chữ thường giữa dòng (C.anilin), dính sát (CH3COCH3B., KMnO4D.), bỏ tiêu đề Bài/Nội dung thực hành', () => {
+    const raw = [
+        'PHẦN 1: Hóa hữu cơ',
+        'Câu 42. Thuốc thử phân biệt etanol và phenol:',
+        'A. Quỳ tím\tB. Dung dịch brom\tC. Dung dịch KMnO4D. Cu(OH)2',
+        'Câu 61. Y là',
+        'A. CH3COCH3B. CH3CHO\tC. C2H5OH\tD. C2H5COCH3',
+        'Câu 81. Kết tủa xuất hiện khi nhỏ dung dịch brom vào',
+        'A. ancol etylic\tB. benzen\tC.anilin\tD. axit axetic',
+        'Bài 2: PHƯƠNG PHÁP PHÂN TÍCH KHỐI LƯỢNG',
+        'Câu 125. Thao tác nào:',
+        'A. Hòa tan mẫu\tB. Lọc rửa',
+        'C. Sấy\tD. Đo phổ',
+        'Nội dung thực hành',
+        'Câu 178. Chứng minh glucozo:',
+        'A. Ý 1\tB. Ý 2\tC. Ý 3\tD. Ý 4',
+    ].join('\n');
+    const lines = app.fn('prepareLines')(raw);
+    const labels = app.fn('reconcileLabels')(lines, app.fn('labelLinesLocally')(lines));
+    const assembled = app.fn('assembleQuizText')(lines, labels);
+    assert.equal(assembled.questions, 5);
+    assert.equal(assembled.withoutOptions, 0);
+    assert.equal(assembled.droppedBlocks.length, 0);
+    assert.ok(!assembled.text.includes('Nội dung thực hành'));
+    const key = '42. B\n61. A\n81. C\n125. C\n178. A';
+    const applied = app.fn('applyAnswerKeyToConvertedText')(assembled.text, key);
+    assert.equal(applied.appliedCount, 5);
+    assert.equal(applied.remainingUnanswered.length, 0);
+    assert.equal(applied.invalidLetters.length, 0);
+    const { ok, questions } = app.parse(applied.text);
+    assert.equal(ok, true);
+    assert.equal(questions.length, 5);
+    assert.equal(questions[0].options.length, 4);
+    assert.equal(questions[1].options.length, 4);
+    assert.equal(questions[2].options.length, 4);
+    assert.equal(questions[2].options[2].isCorrect, true);
+});
+
+test('dạng đề Dược Lý 1 (McMIX [<br>] không đánh số câu, kể cả chỗ thiếu [<br>]): tự tách & đánh số khớp bảng đáp án', () => {
+    const raw = [
+        'BỘ GIÁO DỤC VÀ ĐÀO TẠO',
+        'TRƯỜNG CAO ĐẲNG Y DƯỢC PASTEUR',
+        'ĐỀ CƯƠNG ÔN THI HẾT HỌC PHẦN DƯỢC LÝ 1',
+        '( Đối tượng: Cao đẳng dược chính quy)',
+        'Thuốc bị chuyển hóa qua gan lần thứ 1 thường gặp khi đưa thuốc vào cơ thể theo đường nào?',
+        'A. Đặt dưới lưỡi',
+        'B. Uống',
+        'C. Tiêm tĩnh mạch',
+        'D. Tiêm bắp',
+        '[<br>]',
+        'Sự hấp thu thuốc theo đường đặt dưới lưỡi có đặc điểm nào sau đây?',
+        'A. Tất cả đều tốt',
+        'B. Tránh chuyển hóa qua gan lần 1',
+        'C. Tan trong lipid',
+        'D. Không hấp thu',
+        'Khi phối hợp thuốc 2 hay nhiều thuốc có tác dụng khác nhau nhưng thuốc A làm tăng tác dụng thuốc',
+        'B hoặc ngược lại thì gọi là:',
+        'A. Hiệp đồng tiềm lực',
+        'B. Đối kháng',
+        'C. Hiệp đồng cộng',
+        'D. Hiệp đồng tăng cường',
+        '[<br>]',
+    ].join('\n');
+    const lines = app.fn('prepareLines')(raw);
+    const labels = app.fn('reconcileLabels')(lines, app.fn('labelLinesLocally')(lines));
+    const assembled = app.fn('assembleQuizText')(lines, labels);
+    assert.equal(assembled.questions, 3);
+    assert.ok(!assembled.text.includes('[<br>]'));
+    const applied = app.fn('applyAnswerKeyToConvertedText')(assembled.text, '1. B\n2. B\n3. A');
+    assert.equal(applied.appliedCount, 3);
+    assert.equal(applied.remainingUnanswered.length, 0);
+    const { ok, questions } = app.parse(applied.text);
+    assert.equal(ok, true);
+    assert.equal(questions.length, 3);
+    assert.equal(questions[0].options[1].isCorrect, true);
+    assert.equal(questions[1].options[1].isCorrect, true);
+    assert.equal(questions[2].options[0].isCorrect, true);
+});
+
+test('dạng đề Dược Liệu: ghép bảng 3 chương (1-197, 1-172, 172-300) với câu 172 trùng ranh giới, 154. B/D, 60.., 121Alkaloid, dính Đại hồiD.', () => {
+    const raw = [
+        'ĐỀ CƯƠNG ÔN THI TRẮC NGHIỆM',
+        'MÔN: DƯỢC LIỆU',
+        '1. Dược liệu học là:',
+        'A. A1',
+        'B. B1',
+        'C. C1',
+        'D. D1',
+        '154.Dạng oxy hóa của anthranoid là',
+        'A. Dihydro',
+        'B. Anthranoid',
+        'C. Anthron',
+        'D. Anthranoid 2',
+        'NGÂN HÀNG CÂU HỎI TRẮC NGHIỆM',
+        'MÔN: DƯỢC LIỆU 2',
+        'Chương: ALKALOID',
+        '1.Câu nào dưới đây không đúng về Alkaloid:',
+        'A. A2',
+        'B. B2',
+        'C. C2',
+        'D. D2',
+        '60..Bộ phận dùng nào của Cau:',
+        'A. Hoa',
+        'B. Hạt',
+        'C. Cả quả',
+        'D. Vỏ quả',
+        '120.Xét về hàm lượng berberin:',
+        'A. Vàng đắng',
+        'B. Hoàng đằng',
+        'C. Hoàng bá',
+        'D. Hoàng liên',
+        '121Alkaloid nào có màu vàng:',
+        'A. Palmatin',
+        'B. Conessin',
+        'C. Arecolin',
+        'D. Leonurin',
+        '172.Tác dụng Liên tâm dùng là gì?',
+        'A. Ngủ',
+        'B. Trấn kinh',
+        'C. Suy nhược',
+        'D. Tất cả',
+        'CHƯƠNG TINH DẦU – CHẤT BÉO',
+        '172.Tinh dầu là chất lỏng:',
+        'A. Sôi cao\tC. Không điểm sôi nhất định',
+        'B. Cao hơn nước\tD. Sai hết',
+        '239.Cây có lá mọc so le tạo thành vòng giả:',
+        'A. Cây Sâm\tB. Cây Long não',
+        'C. Cây Đại hồiD. Cây Trúc đào',
+        '252.Cây thông 3 lá gặp ở:',
+        'A.Chân đèo Bảo lộc trở lên C.Huyện Bảo Lộc',
+        'B.Thành phố Đà Lạt\tD.Nhiều nơi',
+    ].join('\n');
+    const key = [
+        'Đề cương Dược liệu 1 (Câu 1 – 197)',
+        '1. D | 154. B/D (Lỗi đề)',
+        'Đề cương Dược liệu 2 – Chương Alkaloid (Câu 1 – 172)',
+        '1. C | 60. B | 120. D | 121. A | 172. A',
+        'Đề cương Dược liệu 2 – Chương Tinh dầu & Chất béo (Câu 172 – 300)',
+        '172. C | 239. C | 252. D',
+    ].join('\n');
+    const lines = app.fn('prepareLines')(raw);
+    const labels = app.fn('reconcileLabels')(lines, app.fn('labelLinesLocally')(lines));
+    const assembled = app.fn('assembleQuizText')(lines, labels);
+    assert.equal(assembled.questions, 10);
+    const applied = app.fn('applyAnswerKeyToConvertedText')(assembled.text, key);
+    assert.equal(applied.appliedCount, 10);
+    assert.equal(applied.remainingUnanswered.length, 0);
+    const { ok, questions } = app.parse(applied.text);
+    assert.equal(ok, true);
+    assert.equal(questions.length, 10);
+    assert.deepEqual([...questions[1].options].map(o => o.isCorrect), [false, true, false, true]);
+    assert.deepEqual([...questions[6].options].map(o => o.isCorrect), [true, false, false, false]);
+    assert.equal(questions[7].options.find(o => o.isCorrect)?.optLetter, 'C');
+    assert.equal(questions[8].options.length, 4);
+    assert.equal(questions[9].options.length, 4);
+});
