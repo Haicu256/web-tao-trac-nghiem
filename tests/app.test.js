@@ -1233,3 +1233,60 @@ test('dạng đề Dược Liệu: ghép bảng 3 chương (1-197, 1-172, 172-30
     assert.equal(questions[8].options.length, 4);
     assert.equal(questions[9].options.length, 4);
 });
+
+test('importAnswerKeyFile: nạp file đáp án (.txt/.pdf) không xóa quizImages đã trích từ file đề', async () => {
+    const a = loadApp();
+    a.fn('rememberImage')({ id: '872e8c769088', mime: 'image/png', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+    const txt = 'Câu 1: Cấu trúc sau là chất nào?\n[[hình:872e8c769088]]\nA. Aspirin\nB. Paracetamol\nC. Ibuprofen\nD. Meloxicam';
+    a.document.getElementById('convertedText').value = txt;
+    a.fn('refreshAnswerKeyPanel')(true);
+    const txtKeyFile = {
+        name: 'dap-an.txt',
+        size: 16,
+        type: 'text/plain',
+        text: async () => '1. B',
+    };
+    await a.fn('importAnswerKeyFile')(txtKeyFile);
+    const updated = a.document.getElementById('convertedText').value;
+    const html = a.fn('renderImages')(updated);
+    assert.ok(html.includes('data:image/png;base64,iVBORw0KGgo='), 'quizImages must remain intact after importing answer key');
+    assert.ok(!html.includes('/img/872e8c769088'));
+    assert.ok(updated.includes('*B. Paracetamol'));
+});
+
+test('pairPdfImages: hình cấu trúc đặt nổi bên phải các phương án chữ được gắn vào đề bài (trước A.), không dính vào B./C.', () => {
+    const lines = [
+        { text: '105.Cấu trúc sau đây là của NSAID nào?', items: [{ s: '105.Cấu trúc sau đây là của NSAID nào?', x: 72, y: 758.8, w: 198 }] },
+        { text: 'A. Methyl salicylat', items: [{ s: 'A. Methyl salicylat', x: 72, y: 745.0, w: 92 }] },
+        { text: 'B. Paracetamol', items: [{ s: 'B. Paracetamol', x: 72, y: 731.2, w: 73 }] },
+        { text: 'C. Aspirin', items: [{ s: 'C. Aspirin', x: 72, y: 717.4, w: 50 }] },
+        { text: 'D. Acetanilid', items: [{ s: 'D. Acetanilid', x: 72, y: 703.6, w: 65 }] },
+    ];
+    const images = [{ id: 'aabbccddeeff', x: 251.3, y: 702.5, w: 74.3, h: 46.5 }];
+    const out = app.fn('pairPdfImages')(lines, images);
+    const imgIdx = out.indexOf('[[hình:aabbccddeeff]]');
+    const aIdx = out.indexOf('A. Methyl salicylat');
+    assert.ok(imgIdx > 0 && imgIdx < aIdx, `expected image before option A, got: ${JSON.stringify(out)}`);
+});
+
+test('assembleQuizText & reconcileLabels: dòng tiêu đề bìa bị AI gắn nhầm cau_hoi không làm lệch số câu tự động (1..N)', () => {
+    const lines = [
+        'BỘ GIÁO DỤC VÀ ĐÀO TẠO',
+        'TRƯỜNG CAO ĐẲNG Y DƯỢC PASTEUR',
+        '( Đối tượng: Cao đẳng dược chính quy)',
+        'Thuốc uống bị chuyển hóa qua gan lần 1?',
+        'A. Đặt dưới lưỡi',
+        'B. Uống',
+        '[<br>]',
+        'Đường tiêm tĩnh mạch có sinh khả dụng:',
+        'A. 50%',
+        'B. 100%',
+    ];
+    const aiLabels = ['cau_hoi', 'cau_hoi', 'cau_hoi', 'cau_hoi', 'phuong_an', 'phuong_an', 'bo_qua', 'cau_hoi', 'phuong_an', 'phuong_an'];
+    const fixed = app.fn('reconcileLabels')(lines, aiLabels);
+    const assembled = app.fn('assembleQuizText')(lines, fixed);
+    assert.equal(assembled.questions, 2);
+    assert.ok(assembled.text.includes('Câu 1: Thuốc uống'));
+    assert.ok(assembled.text.includes('Câu 2: Đường tiêm tĩnh mạch'));
+    assert.ok(!assembled.text.includes('BỘ GIÁO DỤC'));
+});

@@ -839,6 +839,8 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             const optionLines = new Map();
             const consumed = new Set();
             const paired = new Set();
+            const stemImagesBefore = new Map();
+            const isTextOptionLine = line => !isLetterLine(line) && /^\*?\s*(?:\([a-fA-F]\)|\[[a-fA-F]\]|[a-fA-F]\s*[.):])/.test(line.text.trim());
             for (let s = 0; s + 1 < bounds.length; s++) {
                 const [top, bottom] = [bounds[s], bounds[s + 1]];
                 const imgs = images.filter(img => center(img) < top && center(img) > bottom);
@@ -849,29 +851,50 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 const hi = Math.max(...imgs.map(img => img.y + img.h)) + tol;
                 const letterIdx = lines.map((l, i) => i).filter(i => !starts.includes(i) && isLetterLine(lines[i]) && yOf(lines[i]) < top && yOf(lines[i]) > bottom
                     && yOf(lines[i]) >= lo && yOf(lines[i]) <= hi);
-                if (!letterIdx.length) continue;
-                const letters = letterIdx.flatMap(i => solid(lines[i]).map(it => ({ x: it.x, y: it.y, letter: it.s.replace(/[^A-F]/g, '') })));
-                const imgRows = rowsOf(imgs, center, tol);
-                const letterRows = rowsOf(letters, it => it.y, tol);
-                const order = letterRows.flat().map(it => it.letter).join('');
-                if (imgRows.length !== letterRows.length || imgRows.some((row, k) => row.length !== letterRows[k].length) || order !== 'ABCDEF'.slice(0, order.length)) {
-                    // Không ghép được: chữ cái đứng một mình sẽ bị parser coi là chữ cái phương án có nội dung ở dòng sau và nối
-                    // câu kế tiếp vào câu này, nên mỗi chữ cái thành phương án giữ chỗ. Chỉ khi chúng là nhãn của lưới (liền nhau,
-                    // sau đó là câu mới, dòng đáp án hay hết đoạn), không đụng kiểu "A" rồi xuống dòng ghi nội dung.
-                    const last = letterIdx[letterIdx.length - 1];
-                    const blank = i => solid(lines[i]).length === 0;
-                    const contiguous = lines.slice(letterIdx[0], last + 1).every((line, n) => letterIdx.includes(letterIdx[0] + n) || blank(letterIdx[0] + n));
-                    let after = last + 1;
-                    while (after < lines.length && blank(after)) after++;
-                    const next = lines[after];
-                    if (contiguous && (!next || starts.includes(after) || yOf(next) <= bottom || /^(?:đáp\s*án|chọn|lời\s*giải)/iu.test(next.text.trim()))) {
-                        letterIdx.forEach(i => optionLines.set(i, solid(lines[i]).sort((a, b) => a.x - b.x).map(it => `${it.s.replace(/[^A-F]/g, '')}. ${UNPAIRED_IMAGE_TEXT}`)));
+                if (letterIdx.length) {
+                    const letters = letterIdx.flatMap(i => solid(lines[i]).map(it => ({ x: it.x, y: it.y, letter: it.s.replace(/[^A-F]/g, '') })));
+                    const imgRows = rowsOf(imgs, center, tol);
+                    const letterRows = rowsOf(letters, it => it.y, tol);
+                    const order = letterRows.flat().map(it => it.letter).join('');
+                    if (imgRows.length !== letterRows.length || imgRows.some((row, k) => row.length !== letterRows[k].length) || order !== 'ABCDEF'.slice(0, order.length)) {
+                        const last = letterIdx[letterIdx.length - 1];
+                        const blank = i => solid(lines[i]).length === 0;
+                        const contiguous = lines.slice(letterIdx[0], last + 1).every((line, n) => letterIdx.includes(letterIdx[0] + n) || blank(letterIdx[0] + n));
+                        let after = last + 1;
+                        while (after < lines.length && blank(after)) after++;
+                        const next = lines[after];
+                        if (contiguous && (!next || starts.includes(after) || yOf(next) <= bottom || /^(?:đáp\s*án|chọn|lời\s*giải)/iu.test(next.text.trim()))) {
+                            letterIdx.forEach(i => optionLines.set(i, solid(lines[i]).sort((a, b) => a.x - b.x).map(it => `${it.s.replace(/[^A-F]/g, '')}. ${UNPAIRED_IMAGE_TEXT}`)));
+                        }
+                        continue;
                     }
+                    optionLines.set(letterIdx[0], letterRows.flatMap((row, k) => row.map((it, n) => `${it.letter}. [[hình:${imgRows[k][n].id}]]`)));
+                    letterIdx.forEach(i => consumed.add(i));
+                    imgs.forEach(img => paired.add(img));
                     continue;
                 }
-                optionLines.set(letterIdx[0], letterRows.flatMap((row, k) => row.map((it, n) => `${it.letter}. [[hình:${imgRows[k][n].id}]]`)));
-                letterIdx.forEach(i => consumed.add(i));
-                imgs.forEach(img => paired.add(img));
+                if (s >= 1) {
+                    const startIdx = starts[s - 1];
+                    const nextStartIdx = s < starts.length ? starts[s] : lines.length;
+                    const optIdx = [];
+                    for (let idx = startIdx + 1; idx < nextStartIdx; idx++) {
+                        if (yOf(lines[idx]) !== null && isTextOptionLine(lines[idx])) optIdx.push(idx);
+                    }
+                    if (optIdx.length >= 2) {
+                        const optItems = optIdx.flatMap(idx => solid(lines[idx]));
+                        if (optItems.length > 0 && optItems.every(it => (it.w || 0) > 0)) {
+                            const firstOptIdx = optIdx[0];
+                            const firstOptY = yOf(lines[firstOptIdx]);
+                            const maxOptEndX = Math.max(...optItems.map(it => it.x + it.w));
+                            const sideImgs = imgs.filter(img => !paired.has(img) && center(img) <= firstOptY && img.x > maxOptEndX + 10)
+                                .sort((a, b) => center(b) - center(a) || a.x - b.x);
+                            if (sideImgs.length > 0) {
+                                stemImagesBefore.set(firstOptIdx, sideImgs.map(img => `[[hình:${img.id}]]`));
+                                sideImgs.forEach(img => paired.add(img));
+                            }
+                        }
+                    }
+                }
             }
             // Hình chưa ghép: mỗi hình một dòng ký hiệu, đặt sau mọi dòng nằm trên tâm hình.
             const loose = images.filter(img => !paired.has(img)).sort((a, b) => center(b) - center(a) || a.x - b.x);
@@ -880,6 +903,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             lines.forEach((line, i) => {
                 const y = yOf(line);
                 while (k < loose.length && y !== null && y < center(loose[k])) out.push(`[[hình:${loose[k++].id}]]`);
+                if (stemImagesBefore.has(i)) out.push(...stemImagesBefore.get(i));
                 if (optionLines.has(i)) out.push(...optionLines.get(i));
                 else if (!consumed.has(i)) out.push(line.text);
             });
@@ -4701,11 +4725,14 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
             return raw.replace(/\n{3,}/g, '\n\n').trim();
         }
 
-        async function extractTextFromFile(file) {
+        async function extractTextFromFile(file, options = {}) {
+            const preserveImages = !!(options && options.preserveImages);
             const ext = file.name.split('.').pop().toLowerCase();
-            floatingImageIds.clear();
-            unreadableImageCount = 0;
-            quizImages = {};
+            if (!preserveImages) {
+                floatingImageIds.clear();
+                unreadableImageCount = 0;
+                quizImages = {};
+            }
             lastPdfPageScan = null;
 
             if (ext === 'txt' || ext === 'md') {
@@ -4736,7 +4763,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     const processedBuffer = await preprocessDocxFormat(arrayBuffer);
                     arrayBuffer = null;
                     const mammothOptions = { styleMap: ["u => u", "sup => sup", "sub => sub"] };
-                    if (mammoth.images && typeof mammoth.images.imgElement === 'function') {
+                    if (!preserveImages && mammoth.images && typeof mammoth.images.imgElement === 'function') {
                         mammothOptions.convertImage = mammoth.images.imgElement(async image => ({ src: await readDocxImage(image) }));
                     }
                     const docxResult = await mammoth.convertToHtml({ arrayBuffer: processedBuffer }, mammothOptions);
@@ -4776,8 +4803,9 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                                 const lineItems = [[]];
                                 for (let j = 0; j < content.items.length; j++) {
                                     const item = content.items[j];
-                                    pageText += item.str;
-                                    if (item.str && item.transform) lineItems[lineItems.length - 1].push({ s: item.str, x: item.transform[4], y: item.transform[5] });
+                                    const piece = (/^[ ]+$/.test(item.str) && (item.width || 0) >= 15) ? '\t' : item.str;
+                                    pageText += piece;
+                                    if (item.str && item.transform) lineItems[lineItems.length - 1].push({ s: item.str, x: item.transform[4], y: item.transform[5], w: item.width || 0 });
                                     if (item.hasEOL) {
                                         pageText += '\n';
                                         lineItems.push([]);
@@ -4789,7 +4817,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                                         if (currY !== null && nextY !== null && Math.abs(nextY - currY) > lineH * 0.65) {
                                             pageText += '\n';
                                             lineItems.push([]);
-                                        } else if (item.str && next.str && !/[\s\t]$/.test(item.str) && !/^[\s\t]/.test(next.str)) {
+                                        } else if (item.str && next.str && !/[\s\t]$/.test(piece) && !/^[\s\t]/.test(next.str)) {
                                             const currentEndX = (item.transform && item.transform[4] !== undefined && item.width !== undefined)
                                                 ? (item.transform[4] + item.width) : null;
                                             const nextStartX = (next.transform && next.transform[4] !== undefined) ? next.transform[4] : null;
@@ -4804,8 +4832,18 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                                         }
                                     }
                                 }
-                                const images = await readPdfPageImages(page);
+                                let images = [];
                                 let maxImageCoverage = 0;
+                                if (preserveImages) {
+                                    try {
+                                        const foundBoxes = imageBoxesFromOps(await page.getOperatorList(), pdfjsLib.OPS);
+                                        images = foundBoxes.map(f => ({ w: Math.abs(f.box[0]), h: Math.abs(f.box[3]) })).filter(b => b.w >= 8 && b.h >= 8);
+                                    } catch (e) {
+                                        images = [];
+                                    }
+                                } else {
+                                    images = await readPdfPageImages(page);
+                                }
                                 if (images.length && typeof page.getViewport === 'function') {
                                     const vp = page.getViewport({ scale: 1 });
                                     const pageArea = vp && vp.width > 0 && vp.height > 0 ? vp.width * vp.height : 0;
@@ -4815,7 +4853,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                                         }
                                     }
                                 }
-                                if (images.length) {
+                                if (!preserveImages && images.length) {
                                     const texts = pageText.split('\n');
                                     pageText = texts.length === lineItems.length
                                         ? pairPdfImages(texts.map((text, k) => ({ text, items: lineItems[k] })), images).join('\n')
@@ -5380,6 +5418,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 if (inTable && ['dap_an', 'bo_qua'].includes(out[i]) && ANSWER_GRID_ROW_REGEX.test(plain)) out[i] = 'bang_dap_an';
                 if (partHeader && ['noi_dung_cau_hoi', 'noi_dung_phuong_an', 'phuong_an', 'dap_an'].includes(out[i])) out[i] = 'bo_qua';
                 if (isStandaloneHeadingLine(plain) && ['noi_dung_phuong_an', 'dap_an'].includes(out[i])) out[i] = 'bo_qua';
+                if (isDocCoverHeaderLine(plain) && out[i] === 'cau_hoi' && !QUESTION_START_REGEX.test(plain) && nextLabelAfter(i) !== 'phuong_an') out[i] = 'bo_qua';
                 // Sau các phương án, dòng mở đầu bằng "Đáp án:", "Chọn C", "Lời giải" là dòng đáp án: gắn là dòng nối tiếp thì
                 // phương án cuối mang luôn chữ in đậm/gạch chân của dòng đáp án và bị hiểu nhầm là đáp án.
                 if (out[i] === 'noi_dung_phuong_an' && optionHasLetter && ANSWER_LINE_START_REGEX.test(plain)) out[i] = 'dap_an';
@@ -5544,6 +5583,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                     }
                 }
                 if (q.options.length < 2) {
+                    if (!q.explicitNumber && /^\d+$/.test(q.number) && parseInt(q.number, 10) === lastNumber) lastNumber--;
                     // Khối không có phương án và không có số câu (ví dụ "Đọc đoạn văn sau...") là phần dẫn của câu sau.
                     if ((!q.explicitNumber || PASSAGE_INTRO_REGEX.test(q.stem[0] || '')) && q.stem.length > 0) pendingStem = [...pendingStem, ...q.stem];
                     else {
@@ -6954,7 +6994,7 @@ D. Giá trị nhỏ nhất của hàm số bằng 1
                 let extracted = '';
                 let keyPdfPages = null;
                 try {
-                    extracted = await extractTextFromFile(file);
+                    extracted = await extractTextFromFile(file, { preserveImages: true });
                     keyPdfPages = ext === 'pdf' && Array.isArray(lastPdfPageScan) ? lastPdfPageScan : null;
                 } finally {
                     lastPdfPageScan = savedPdfScan;
